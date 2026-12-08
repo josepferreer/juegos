@@ -17,19 +17,16 @@ export function switchRow(label, key, onChange) {
 
 export function openSettings() {
   const body = () => [
-    h('div', { class: 's-label' }, 'Durante el juego'),
     h('div', { class: 'grp' },
       switchRow('Sonidos', 'sound'),
       switchRow('Vibración', 'vibration'),
       switchRow('Botones además del gesto', 'buttons')),
-    h('div', { class: 's-label' }, 'Palabras'),
     h('div', { class: 'grp' },
       h('div', { class: 'rw tap', onClick: () => openMyWords(() => api.setBody(body())) },
         h('span', null, 'Mis palabras'), h('span', { class: 'end' }, String(state.myWords.length), icon('chev-right'))),
       switchRow('No repetir entre partidas', 'noRepeat'),
       h('div', { class: 'rw tap', onClick: resetUsed }, h('span', { class: 'danger' }, 'Reiniciar palabras usadas'),
         h('span', { class: 'end' }, String(state.globalUsed.size)))),
-    h('div', { class: 's-note' }, 'Con «No repetir entre partidas», las palabras que ya han salido no vuelven hasta que se agota el banco.'),
   ];
   const api = openSheet({ title: 'Ajustes', body: body() });
 
@@ -72,7 +69,7 @@ export function openMyWords(onChange) {
         h('span', { class: 'end' },
           h('span', { class: 'lvl' + (x.h ? ' h' : '') }, x.h ? '2 pts' : '1 pt'),
           h('button', { class: 'icon-btn ghost', style: 'width:34px;height:34px;color:#b5b5b5', 'aria-label': `Borrar ${x.w}`, onClick: () => removeWord(i) }, icon('trash'))))))
-      : h('div', { class: 's-note' }, 'Añade bromas de vuestro grupo, gente que conocéis o lo que se os ocurra. Saldrán en la categoría «Mis palabras».'));
+      : null);
   }
   function removeWord(i) {
     const [x] = state.myWords.splice(i, 1);
@@ -84,7 +81,6 @@ export function openMyWords(onChange) {
   openSheet({
     title: 'Mis palabras', back: true,
     body: [
-      h('div', { class: 's-label' }, 'Nueva palabra'),
       h('div', { class: 'grp', style: 'padding:12px;display:flex;flex-direction:column;gap:10px' },
         input, h('div', { style: 'display:flex;align-items:center;gap:10px' }, h('div', { class: 'seg', style: 'margin-left:0' }, segBtns), addBtn)),
       count, list,

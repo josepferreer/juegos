@@ -1,6 +1,6 @@
 // Service worker: la app funciona sin conexión una vez abierta.
 // Sube VERSION en cada despliegue para que los móviles cojan los archivos nuevos.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `jaleo-${VERSION}`;
 const FONTS = 'jaleo-fonts';
 const CORE = [
@@ -43,7 +43,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return;
 
   // Archivos propios: red primero (para coger cambios) y caché si no hay conexión.
-  e.respondWith(fetch(e.request).then(res => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return res;
   }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));

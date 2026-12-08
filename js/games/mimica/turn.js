@@ -1,12 +1,12 @@
 // El turno: «Le toca a», tu mano, cuenta atrás, jugando y revisión.
-import { h, icon, dot, wait, reducedMotion, put } from '../../ui/dom.js';
+import { h, icon, wait, reducedMotion, put } from '../../ui/dom.js';
 import { go, isCurrent } from '../../core/router.js';
 import { openAlert, toast } from '../../ui/overlay.js';
 import { sfx, vibrate, unlockAudio, keepAwake } from '../../core/sound.js';
 import { settings } from '../../core/store.js';
 import { state, saveGame, draw } from './state.js';
-import { currentSlot, getTeam, playerLabel, turnInRound, catName, PREP_SECONDS, TOKENS_PER_TEAM } from './engine.js';
-import { finishTurn, exitToHome, endGame, roundLabel } from './flow.js';
+import { currentSlot, getTeam, playerLabel, PREP_SECONDS, TOKENS_PER_TEAM } from './engine.js';
+import { finishTurn, exitToHome, endGame } from './flow.js';
 import { historyScreen } from './results.js';
 
 const INK = '#170b07';
@@ -25,7 +25,6 @@ function slotInfo() {
 export async function gameMenu(onResume) {
   const v = await openAlert({
     tone: 'info', icon: 'dots', title: 'Partida en curso',
-    body: 'La partida se guarda sola: si salís, podéis seguir desde la portada.',
     buttons: [
       { label: 'Seguir jugando', value: 'go', kind: 'primary' },
       { label: 'Ver historial', value: 'hist', kind: 'ghost' },
@@ -50,29 +49,21 @@ export async function confirmEnd(onCancel) {
 
 // ---------- Le toca a ----------
 export function turnIntro(el) {
-  const { g, team, name, named } = slotInfo();
-  const { n, of } = turnInRound(g);
+  const { g, team, name } = slotInfo();
   el.classList.add('has-fab', 'stagger');
-  put(el, 
+  put(el,
     h('div', { class: 'topbar' },
-      h('span', { class: 'title-pill' }, roundLabel(g)),
+      h('span', { class: 'screen-meta' }, shortRound(g)),
       h('button', { class: 'icon-btn', 'aria-label': 'Menú de la partida', onClick: () => gameMenu() }, icon('dots'))),
-    h('div', { class: 'card', style: { background: team.color, color: INK, padding: '24px 20px', display: 'flex', flexDirection: 'column', gap: '6px' } },
-      h('span', { style: 'font-weight:600;font-size:13px;opacity:.7' }, 'Le toca a'),
-      h('div', { class: 'd', style: 'font-size:clamp(42px,13vw,56px)' }, team.name),
-      h('span', { style: 'font-size:15px' }, 'Actúa ', h('b', null, name)),
-      h('span', { style: 'font-size:12px;opacity:.65;margin-top:4px' }, `Turno ${n} de ${of} en esta ronda`)),
-    h('div', { class: 'card', style: 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;min-height:220px' },
-      h('span', { class: 'accent', style: 'width:64px;height:64px;border-radius:20px;background:var(--card-3);display:grid;place-items:center;font-size:30px' }, icon('phone')),
-      h('div', { style: 'font-size:17px;font-weight:600' }, `Pásale el móvil a ${name}`),
-      h('div', { class: 'muted', style: 'line-height:1.45;max-width:230px' }, 'Que nadie más mire la pantalla a partir de ahora'),
-      g.config.cards ? h('div', { style: 'display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px', class: 'muted' },
-        'Fichas de cambio', tokensEl(team.tokens)) : null),
+    h('div', { class: 'team-card', style: { background: team.color, color: INK, flex: '1' } },
+      h('div', { class: 'd', style: 'font-size:clamp(52px,16vw,72px)' }, team.name),
+      h('div', { style: 'font-size:20px;font-weight:600;margin-top:8px' }, name)),
     h('div', { class: 'fab-wrap' },
-      h('button', { class: 'fab', onClick: () => { unlockAudio(); sfx.pop(); g.config.cards ? go(handScreen) : go(countdown, null); } },
-        h('span', { class: 'ball' }, icon('play')), named ? `Soy ${name}, empezar` : 'Empezar turno')),
+      h('button', { class: 'fab text', onClick: () => { unlockAudio(); sfx.pop(); g.config.cards ? go(handScreen) : go(countdown, null); } }, 'Empezar')),
   );
 }
+
+export const shortRound = g => g.extraNo > 0 ? 'Ronda extra' : `Ronda ${Math.min(g.roundNo, g.config.rounds)} · ${g.config.rounds}`;
 
 const tokensEl = n => h('span', { class: 'tokens', 'aria-label': `${n} fichas` }, Array.from({ length: TOKENS_PER_TEAM }, (_, i) => h('i', { class: i < n ? '' : 'off' })));
 
@@ -83,41 +74,27 @@ export function handScreen(el) {
   let left = PREP_SECONDS;
   el.classList.add('has-fab');
 
-  const ringFg = h('circle', {});
   const ringNum = h('span', null, String(left));
   const ring = h('div', { class: 'ring', 'aria-label': 'Tiempo para preparar' });
   ring.innerHTML = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="#1a1a1a" stroke-width="3.5"/><circle class="fg" cx="20" cy="20" r="17" fill="none" stroke="#C8A8F0" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="0"/></svg>';
   ring.append(ringNum);
-  const sumEl = h('div', { class: 'muted', style: 'margin-top:6px' });
   const list = h('div', { class: 'hand' });
-  const tokBox = h('span');
-  const sortEasy = h('button', { class: 'chip' }, 'Fáciles primero');
-  const sortHard = h('button', { class: 'chip' }, 'Difíciles primero');
+  const tokBox = h('div', { style: 'display:flex;justify-content:center;margin-top:6px' });
 
-  put(el, 
-    h('div', { class: 'topbar' },
-      h('span', { class: 'title-pill' }, dot(team.color), name),
-      h('span', { class: 'title-pill' }, icon('eye-off'), 'Solo tú'),
-      ring),
-    h('div', { style: 'padding:0 2px' }, h('div', { class: 'd', style: 'font-size:44px' }, 'Tu mano'), sumEl),
-    h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, sortEasy, sortHard),
+  put(el,
+    h('div', { class: 'topbar' }, h('div', { class: 'd', style: 'font-size:40px' }, 'Tu mano'), ring),
     list,
-    h('div', { style: 'display:flex;justify-content:space-between;align-items:center;border:1px dashed #2c2c2c;border-radius:16px;padding:11px 14px;gap:10px' },
-      h('span', { class: 'muted', style: 'font-size:12px;line-height:1.4' }, 'Desliza una carta a la izquierda', h('br'), 'para cambiarla por otra'),
-      tokBox),
-    h('div', { class: 'fab-wrap' }, h('button', { class: 'fab', onClick: begin }, h('span', { class: 'ball' }, icon('play')), 'Empezar turno')),
+    tokBox,
+    h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', onClick: begin }, 'Empezar')),
   );
 
   function render() {
-    const total = hand.reduce((a, c) => a + pts(c), 0);
-    sumEl.replaceChildren(`${hand.length} cartas · hasta `, h('span', { class: 'accent' }, ptsLabel(total)));
     tokBox.replaceChildren(tokensEl(team.tokens));
     list.replaceChildren(...hand.map((c, i) => {
       const under = h('div', { class: 'hand-under' + (team.tokens ? '' : ' empty') }, icon(team.tokens ? 'refresh' : 'x'), team.tokens ? 'Cambiar · 1 ficha' : 'Sin fichas');
       const card = h('div', { class: 'hand-card' },
-        h('span', { class: 'n' }, String(i + 1)),
-        h('div', { class: 'wd' }, h('div', { class: 'muted', style: 'font-size:11px;text-transform:uppercase;letter-spacing:.06em' }, catName(c.c)), h('div', { class: 'd' }, c.w)),
-        c.h ? h('span', { class: 'badge2' }, '2 pts') : h('span', { class: 'chip' }, '1 pt'),
+        h('div', { class: 'wd' }, h('div', { class: 'd' }, c.w)),
+        h('span', { class: 'hard-dot' + (c.h ? ' on' : ''), 'aria-label': c.h ? 'Difícil' : null }),
         h('span', { class: 'grip' }, icon('grip')));
       bindCard(card, under, i);
       return h('div', { class: 'hand-slot' }, under, card);
@@ -186,18 +163,6 @@ export function handScreen(el) {
     }, 250);
   }
 
-  function sortBy(dir, btn) {
-    const before = [...list.querySelectorAll('.hand-card')].map(r => r.getBoundingClientRect().top);
-    const ord = hand.map((c, k) => ({ c, k, top: before[k] })).sort((a, b) => dir * (pts(a.c) - pts(b.c)) || a.k - b.k);
-    hand = ord.map(o => o.c); render(); sfx.tap();
-    [...list.querySelectorAll('.hand-card')].forEach((r, k) => {
-      const d = ord[k].top - r.getBoundingClientRect().top;
-      if (d) r.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.34,1.3,.64,1)' });
-    });
-    [sortEasy, sortHard].forEach(b => b.classList.toggle('light', b === btn));
-  }
-  sortEasy.addEventListener('click', () => sortBy(1, sortEasy));
-  sortHard.addEventListener('click', () => sortBy(-1, sortHard));
 
   const fg = () => ring.querySelector('.fg');
   const timer = setInterval(() => {
@@ -221,11 +186,10 @@ export function handScreen(el) {
 
 // ---------- Cuenta atrás ----------
 export function countdown(el, hand) {
-  const { team, name } = slotInfo();
   keepAwake(true);
   el.style.justifyContent = 'center'; el.style.alignItems = 'center'; el.style.textAlign = 'center';
   const num = h('div', { class: 'big-count' }, '3');
-  put(el, h('span', { class: 'title-pill' }, dot(team.color), `${team.name} · ${name}`), num, h('div', { class: 'muted', style: 'font-size:15px' }, 'Sujeta el móvil de cara a ti'));
+  put(el, num);
   const timers = [];
   const show = (txt, small) => {
     num.textContent = txt; num.style.fontSize = small ? 'min(30vw, 120px)' : '';
@@ -248,10 +212,9 @@ export function playScreen(el, hand) {
   const total = cfg.time * 1000;
   let remaining = total, endAt = 0, raf = 0, lastSec = null;
 
-  el.classList.add('has-fab');
   const clock = h('span', { class: 'clock' }, fmtClock(total));
   const barFill = h('i');
-  const progress = limited ? h('div', { class: 'progress', style: { gridTemplateColumns: `repeat(${hand.length}, 1fr)` } }) : null;
+  const progress = limited ? h('div', { class: 'progress-bars' }) : null;
   const hintUp = h('div', { class: 'hint' }, icon('arrow-up'), 'Acertada');
   const hintDown = h('div', { class: 'hint' });
   const zone = h('div', { class: 'play-zone' }, h('div', { class: 'word-card back', 'aria-hidden': 'true' }));
@@ -262,14 +225,12 @@ export function playScreen(el, hand) {
     h('button', { class: 'btn-c', onClick: () => resolve(false) }, 'Pasar'),
     h('button', { class: 'btn-l', onClick: () => resolve(true) }, 'Acertada')) : null;
 
-  put(el, 
+  put(el,
     h('div', { class: 'topbar' },
-      h('span', { class: 'title-pill' }, dot(team.color), name),
+      h('span', { style: 'width:40px' }),
       clock,
       h('button', { class: 'icon-btn', 'aria-label': 'Pausa', onClick: () => pause() }, icon('pause'))),
-    h('div', { class: 'bar' }, barFill),
-    progress, hintUp, zone, hintDown, buttons,
-    h('div', { class: 'fab-wrap' }, h('div', { class: 'fab info' }, fabText)),
+    progress, zone, buttons,
     flash, floatPts,
   );
 
@@ -286,8 +247,7 @@ export function playScreen(el, hand) {
     if (progress) {
       progress.replaceChildren(...hand.map(c => {
         const r = done.find(d => d === c);
-        if (r) return h('span', { class: r.ok ? 'ok' : 'no' }, icon(r.ok ? 'check' : 'x'));
-        return h('span', { class: c === current ? 'now' : '' }, String(hand.indexOf(c) + 1));
+        return h('i', { class: r ? (r.ok ? 'ok' : 'no') : c === current ? 'now' : '' });
       }));
     }
   }
@@ -296,7 +256,6 @@ export function playScreen(el, hand) {
     current = limited ? (queue.shift() || null) : (draw(1)[0] || null);
     if (!current) { finish('hand'); return; }
     const card = h('div', { class: 'word-card', role: 'group', 'aria-label': `Palabra: ${current.w}` },
-      h('span', { class: 'accent', style: 'display:flex;gap:8px;align-items:center;font-size:14px' }, catName(current.c), current.h ? h('span', { class: 'badge2' }, '×2') : null),
       h('span', { class: 'd w' }, current.w));
     zone.append(card);
     if (!reducedMotion()) card.animate([{ transform: 'scale(.93) translateY(16px)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -378,11 +337,10 @@ export function playScreen(el, hand) {
     zone.style.visibility = 'hidden';
     const v = await openAlert({
       tone: 'info', icon: 'pause', title: 'Pausa', dismissable: false,
-      body: `Quedan ${Math.ceil(remaining / 1000)} segundos. La palabra está oculta hasta que sigáis.`,
       buttons: [
-        { label: 'Seguir jugando', value: 'go', kind: 'primary' },
-        { label: 'Terminar el turno ahora', value: 'end', kind: 'ghost' },
-        { label: 'Salir de la partida', value: 'exit', kind: 'ghost-danger' },
+        { label: 'Seguir', value: 'go', kind: 'primary' },
+        { label: 'Terminar turno', value: 'end', kind: 'ghost' },
+        { label: 'Salir', value: 'exit', kind: 'ghost-danger' },
       ],
     });
     if (!isCurrent(el)) return;
@@ -390,7 +348,7 @@ export function playScreen(el, hand) {
     if (v === 'exit') {
       const out = await openAlert({
         tone: 'warn', icon: 'door', title: '¿Salir de la partida?',
-        body: 'La partida queda guardada y podréis seguir desde la portada. Este turno se volverá a jugar desde el principio.',
+        body: 'La partida queda guardada. Este turno se repetirá.',
         buttons: [{ label: 'Salir a la portada', value: true, kind: 'primary' }, { label: 'Seguir jugando', value: false, kind: 'ghost' }],
       });
       if (out) { finished = true; exitToHome(); return; }
@@ -411,7 +369,7 @@ export function playScreen(el, hand) {
     if (reason === 'time') {
       sfx.buzz(); vibrate([200, 80, 200]);
       el.classList.add('shake');
-      zone.replaceChildren(h('div', { class: 'word-card', style: 'cursor:default' }, h('span', { class: 'd', style: 'font-size:56px;color:#FF6B5B' }, '¡Tiempo!')));
+      zone.replaceChildren(h('div', { class: 'word-card', style: 'cursor:default' }, h('span', { class: 'd w' }, '¡Tiempo!')));
       await wait(1100);
     } else if (reason === 'hand') {
       await wait(250);
@@ -430,35 +388,28 @@ export function reviewScreen(el, { cards, reason }) {
   const { team } = slotInfo();
   keepAwake(false);
   el.classList.add('has-fab');
-  const ptsEl = h('b', { class: 'accent' });
-  const title = { time: '¡Tiempo!', hand: '¡Mano completada!', manual: 'Turno terminado' }[reason] || 'Turno terminado';
+  const ptsEl = h('div', { class: 'd', style: 'font-size:28px' });
+  const title = { time: '¡Tiempo!', hand: '¡Hecho!', manual: 'Fin del turno' }[reason] || 'Fin del turno';
   const list = h('div', { class: 'stack', style: 'gap:9px' });
-  put(el, 
-    h('div', { class: 'card', style: 'text-align:center;padding:22px 18px' },
-      h('div', { class: 'd', style: 'font-size:clamp(40px,12vw,52px)' }, title),
-      h('div', { style: 'margin-top:8px;display:flex;justify-content:center;align-items:center;gap:7px;font-size:15px' }, dot(team.color), team.name, ' ', ptsEl)),
-    cards.length ? h('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:0 4px' },
-      h('span', { class: 'label' }, 'Corrige si hace falta'),
-      h('span', { class: 'muted', style: 'font-size:12px;display:flex;gap:26px;padding-right:16px' }, h('span', null, 'Sí'), h('span', null, 'No'))) : null,
+  put(el,
+    h('div', { class: 'team-card', style: { background: team.color, color: INK, minHeight: '150px' } },
+      h('div', { class: 'd', style: 'font-size:clamp(44px,13vw,56px)' }, title), ptsEl),
     list,
-    h('div', { class: 'fab-wrap' }, h('button', { class: 'fab', onClick: () => { sfx.pop(); finishTurn(cards); } }, h('span', { class: 'ball' }, icon('arrow-right')), 'Confirmar')),
+    h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', onClick: () => { sfx.pop(); finishTurn(cards); } }, 'Confirmar')),
   );
 
   function render() {
     const p = cards.reduce((a, c) => a + (c.ok ? pts(c) : 0), 0);
-    ptsEl.textContent = `+${ptsLabel(p)}`;
+    ptsEl.textContent = `+${p}`;
     list.replaceChildren(...cards.map(c => {
       const yes = h('button', { class: 'ok' + (c.ok === true ? ' on' : ''), 'aria-label': `${c.w}: acertada`, 'aria-pressed': String(c.ok === true) }, icon('check'));
       const no = h('button', { class: 'no' + (c.ok === false ? ' on' : ''), 'aria-label': `${c.w}: no acertada`, 'aria-pressed': String(c.ok === false) }, icon('x'));
       yes.addEventListener('click', () => { c.ok = true; sfx.tap(); render(); });
       no.addEventListener('click', () => { c.ok = false; sfx.tap(); render(); });
       return h('div', { class: 'row-card' },
-        h('div', { style: 'flex:1;min-width:0' },
-          h('div', { style: `font-weight:600;font-size:15px;${c.ok ? '' : 'color:#8a8a8a'}` }, c.w),
-          h('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, c.ok === null ? `Sin jugar · ${ptsLabel(pts(c))}` : ptsLabel(pts(c)))),
+        h('div', { style: `flex:1;min-width:0;font-weight:600;font-size:15px;${c.ok ? '' : 'color:#8a8a8a'}` }, c.w),
         h('div', { class: 'yn' }, yes, no));
     }));
-    if (!cards.length) list.append(h('div', { class: 'card muted', style: 'text-align:center' }, 'No ha salido ninguna carta en este turno.'));
   }
   render();
 }

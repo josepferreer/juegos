@@ -43,27 +43,21 @@ const navRow = (label, value, onClick) => h('div', { class: 'rw tap', role: 'but
 export function openNewGame() {
   const c = state.config;
   const body = () => {
-    const players = state.teams.reduce((a, t) => a + t.players.length, 0);
-    const pool = poolSize(c, state.myWords);
     return [
-      h('div', { class: 's-label' }, 'Equipos'),
-      h('div', { class: 'grp' }, navRow('Equipos', `${state.teams.length} · ${players} jugadores`, () => openTeams(refresh))),
-      h('div', { class: 's-label' }, 'Turno'),
+      h('div', { class: 'grp' }, navRow('Equipos', String(state.teams.length), () => openTeams(refresh))),
       h('div', { class: 'grp' },
         h('div', { class: 'rw' }, h('span', null, 'Segundos'), seg([[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.time, v => { c.time = v; saveSetup(); })),
         h('div', { class: 'rw' }, h('span', null, 'Cartas'), seg([[4, '4'], [6, '6'], [8, '8'], [0, '∞']], c.cards, v => { c.cards = v; saveSetup(); })),
-        h('div', { class: 'rw' }, h('span', null, 'Nivel'), seg([['easy', 'Fácil'], ['mix', 'Mezcla'], ['hard', 'Difícil']], c.level, v => { c.level = v; saveSetup(); refresh(); })),
-        h('div', { class: 'rw' }, h('span', null, 'Pasar'), seg([[0, 'Libre'], [1, '1'], [2, '2'], [3, '3']], c.passLimit, v => { c.passLimit = v; saveSetup(); }))),
-      h('div', { class: 's-label' }, 'Partida'),
+        h('div', { class: 'rw' }, h('span', null, 'Nivel'), seg([['easy', 'Fácil'], ['mix', 'Mix'], ['hard', 'Difícil']], c.level, v => { c.level = v; saveSetup(); refresh(); })),
+        h('div', { class: 'rw' }, h('span', null, 'Pases'), seg([[0, '∞'], [1, '1'], [2, '2'], [3, '3']], c.passLimit, v => { c.passLimit = v; saveSetup(); }))),
       h('div', { class: 'grp' },
         h('div', { class: 'rw' }, h('span', null, 'Rondas'), stepper(c.rounds, MIN_ROUNDS, MAX_ROUNDS, v => { c.rounds = v; saveSetup(); })),
-        navRow('Categorías', `${c.cats.filter(id => id !== 'mis' || state.myWords.length).length} de ${CATEGORIES.length + 1}`, () => openCategories(refresh))),
-      h('div', { class: 's-note' }, `${fmt(pool)} palabras en juego. En una ronda actúan todos los jugadores una vez. «Pasar» es el máximo de cartas que se pueden pasar por turno.`),
+        navRow('Categorías', String(c.cats.filter(id => id !== 'mis' || state.myWords.length).length), () => openCategories(refresh))),
     ];
   };
   const api = openSheet({
     title: 'Nueva partida', body: body(),
-    primary: { label: 'Empezar partida', onClick: () => start() },
+    primary: { label: 'Empezar', onClick: () => start() },
   });
   function refresh() { const top = api.body.scrollTop; api.setBody(body()); api.body.scrollTop = top; }
 
@@ -88,12 +82,7 @@ export function openNewGame() {
 // ---------- Equipos ----------
 export function openTeams(onChange) {
   const body = () => {
-    const total = state.teams.reduce((a, t) => a + t.players.length, 0);
-    const sizes = state.teams.map(t => t.players.length);
-    const max = Math.max(...sizes), uneven = new Set(sizes).size > 1;
-    const big = state.teams.filter(t => t.players.length === max);
     return [
-      h('div', { class: 's-label' }, `${state.teams.length} equipos · ${total} jugadores`),
       h('div', { class: 'grp' }, state.teams.map(t => h('div', { class: 'rw tap', role: 'button', tabindex: '0', onClick: () => openTeamEditor(t, refresh) },
         dot(t.color),
         h('div', { style: 'min-width:0' }, h('div', { style: 'font-weight:600' }, t.name),
@@ -103,7 +92,6 @@ export function openTeams(onChange) {
         ? h('div', { class: 'grp' }, h('div', { class: 'rw tap', role: 'button', tabindex: '0', onClick: () => openTeamEditor(null, refresh) },
           h('span', { class: 'link' }, icon('plus'), 'Añadir equipo')))
         : null,
-      uneven ? h('div', { class: 's-note' }, `${big.map(t => t.name).join(' y ')} ${big.length > 1 ? 'tienen' : 'tiene'} ${max} jugadores: en los equipos más pequeños, un jugador repite turno en cada ronda.`) : null,
     ];
   };
   const api = openSheet({ title: 'Equipos', back: true, body: body(), primary: { label: 'Listo', onClick: a => a.close() }, onClose: onChange });
@@ -153,10 +141,7 @@ export function openTeamEditor(team, onChange) {
   const api = openSheet({
     title: isNew ? 'Nuevo equipo' : 'Editar equipo', back: true,
     body: [
-      h('div', { class: 's-label' }, 'Nombre'), nameInput,
-      h('div', { class: 's-label' }, 'Color'), colors,
-      h('div', { class: 's-label' }, 'Jugadores'), playersBox,
-      h('div', { class: 's-note' }, 'El nombre es opcional: si lo dejas vacío, saldrá «Jugador 1», «Jugador 2»…'),
+      nameInput, colors, playersBox,
     ],
     primary: { label: isNew ? 'Añadir equipo' : 'Guardar equipo', onClick: save },
     secondary: !isNew && state.teams.length > MIN_TEAMS ? { label: 'Eliminar equipo', danger: true, onClick: del } : null,
@@ -186,14 +171,10 @@ export function openCategories(onChange) {
   const draft = new Set(state.config.cats);
   const all = CATEGORIES.map(c => c.id).concat('mis');
   const body = () => {
-    const tmp = { ...state.config, cats: [...draft] };
-    const active = [...draft].filter(id => id !== 'mis' || state.myWords.length).length;
     return [
-      h('div', { class: 's-label' }, `${active} de ${all.length} activas · ${fmt(poolSize(tmp, state.myWords))} palabras`),
       h('div', { class: 'cat-grid' },
         CATEGORIES.map(c => tile(c.id, c.icon, c.name, c.easy.length + c.hard.length)),
         tile('mis', 'heart', 'Mis palabras', state.myWords.length, true)),
-      state.myWords.length ? null : h('div', { class: 's-note' }, 'Añade tus propias palabras desde Ajustes, en la portada.'),
     ];
   };
   function tile(id, ic, name, n, wide) {
