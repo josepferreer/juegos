@@ -93,6 +93,7 @@ export function winnerScreen(el) {
       h('div', { class: 'd', style: 'font-size:clamp(40px,12vw,54px)' }, winners.map(t => t.name).join(' y ')),
       h('div', { class: 'd', style: 'font-size:26px;margin-top:6px' }, `Empate · ${tot[winners[0].id]}`))
     : h('div', { class: 'team-card', style: { background: winners[0].color, color: INK, flex: '1' } },
+      h('div', { style: 'font-size:16px;font-weight:600;opacity:.7;margin-bottom:4px' }, 'Ganan'),
       h('div', { class: 'd', style: 'font-size:clamp(52px,16vw,72px)' }, winners[0].name),
       h('div', { class: 'd', style: 'font-size:28px;margin-top:6px' }, String(tot[winners[0].id])));
 
