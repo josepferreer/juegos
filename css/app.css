@@ -211,16 +211,26 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .toast button { color: var(--link); font-weight: 600; }
 
 /* ---------- Portada ---------- */
-.logo { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
-.logo .mark { width: 40px; height: 40px; border-radius: 13px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
-.logo .mark svg { width: 20px; height: 20px; }
-.game-hero .play { width: 50px; height: 50px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
-.game-hero .play svg { width: 20px; height: 20px; }
+.logo-mark { width: 44px; height: 44px; border-radius: 13px; background: #111; display: grid; place-items: center; box-shadow: inset 0 0 0 1px #222; }
+.logo-mark svg { width: 44px; height: 44px; display: block; }
+.game-card { position: relative; overflow: hidden; border-radius: 28px; display: flex; align-items: flex-end; padding: 18px 20px; min-height: 116px; isolation: isolate; }
+.game-card[role="button"] { cursor: pointer; transition: transform .15s; }
+.game-card[role="button"]:active { transform: scale(.98); }
+.game-card .name { position: relative; z-index: 1; max-width: 70%; overflow-wrap: normal; word-break: keep-all; }
+.soon-grid .game-card .name { max-width: none; }
+.game-card .art { position: absolute; z-index: 0; pointer-events: none; }
+.game-card .art svg { width: 100%; height: 100%; display: block; }
+.game-card.hero { min-height: 200px; }
+.game-card.hero .name { max-width: 75%; }
+.art-mimica { width: 230px; height: 230px; right: -48px; top: -18px; }
+.art-dibujar { width: 140px; height: 140px; right: -40px; top: -16px; }
+.art-impostor { width: 142px; height: 142px; right: -42px; top: -12px; }
+.art-beber { width: 200px; height: 182px; right: -26px; top: -28px; }
+.game-card.wide { min-height: 120px; }
+.game-card.wide .name { max-width: 55%; }
+.soon-label { text-align: center; font-size: 13px; color: var(--faint); margin-top: 6px; }
 .soon-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.soon { background: var(--card-2); border: 1px solid var(--line); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-.soon .ico { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; }
-.soon .ico svg { width: 21px; height: 21px; }
-.soon .sub { font-size: 12px; color: var(--muted); line-height: 1.4; margin-top: 4px; }
+.fab.text { padding: 15px 26px; }
 
 /* ---------- Juego: carta ---------- */
 .play-zone { flex: 1; position: relative; min-height: 260px; }

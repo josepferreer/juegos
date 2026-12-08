@@ -1,8 +1,8 @@
 // Service worker: la app funciona sin conexión una vez abierta.
 // Sube VERSION en cada despliegue para que los móviles cojan los archivos nuevos.
-const VERSION = 'v1';
-const CACHE = `juegos-${VERSION}`;
-const FONTS = 'juegos-fonts';
+const VERSION = 'v2';
+const CACHE = `jaleo-${VERSION}`;
+const FONTS = 'jaleo-fonts';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/main.js', './js/core/router.js', './js/core/sound.js', './js/core/store.js',
@@ -10,7 +10,8 @@ const CORE = [
   './js/screens/home.js', './js/screens/settings.js',
   './js/games/mimica/engine.js', './js/games/mimica/words.js', './js/games/mimica/state.js',
   './js/games/mimica/flow.js', './js/games/mimica/setup.js', './js/games/mimica/turn.js', './js/games/mimica/results.js',
-  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
+  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',
+  './js/ui/art.js',
 ];
 
 self.addEventListener('install', e => {
