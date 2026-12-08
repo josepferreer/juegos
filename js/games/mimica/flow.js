@@ -20,6 +20,7 @@ export function resumeGame() {
 export function finishTurn(cards) {
   const g = state.game;
   const slot = currentSlot(g);
+  g.turnSpent = 0;
   recordTurn(g, slot, cards);
   const outcome = advance(g);
   saveGame();

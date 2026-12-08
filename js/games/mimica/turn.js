@@ -50,6 +50,8 @@ export async function confirmEnd(onCancel) {
 // ---------- Le toca a ----------
 export function turnIntro(el) {
   const { g, team, name } = slotInfo();
+  // Si el turno anterior se abandonó a medias, se devuelven las fichas que se gastaron en él.
+  if (g.turnSpent) { team.tokens = Math.min(TOKENS_PER_TEAM, team.tokens + g.turnSpent); g.turnSpent = 0; saveGame(); }
   el.classList.add('has-fab', 'stagger');
   put(el,
     h('div', { class: 'topbar' },
@@ -153,13 +155,13 @@ export function handScreen(el) {
     const [nc] = draw(1);
     if (!nc) { toast('No quedan más palabras'); render(); return; }
     const old = hand[i];
-    team.tokens--; saveGame(); sfx.swap(); vibrate(15);
+    team.tokens--; g.turnSpent = (g.turnSpent || 0) + 1; saveGame(); sfx.swap(); vibrate(15);
     card.style.transition = 'transform .25s ease-in, opacity .25s'; card.style.transform = 'translateX(-120%) rotate(-8deg)'; card.style.opacity = 0;
     setTimeout(() => {
       hand[i] = nc; render();
       const n = list.children[i]?.querySelector('.hand-card');
       n?.animate([{ transform: 'translateX(110%) rotate(6deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.34,1.4,.64,1)' });
-      toast(`«${old.w}» cambiada por «${nc.w}»`, { label: 'Deshacer', onClick: () => { hand[i] = old; team.tokens++; saveGame(); render(); } });
+      toast(`«${old.w}» cambiada por «${nc.w}»`, { label: 'Deshacer', onClick: () => { hand[i] = old; team.tokens++; g.turnSpent = Math.max(0, (g.turnSpent || 0) - 1); saveGame(); render(); } });
     }, 250);
   }
 
