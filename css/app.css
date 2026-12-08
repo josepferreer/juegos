@@ -206,7 +206,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .alert .btns { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
 
 /* ---------- Aviso breve ---------- */
-.toast { position: fixed; left: 50%; top: calc(12px + var(--st)); transform: translate(-50%, calc(-100% - 40px)); width: min(420px, calc(100% - 32px)); background: #fff; color: #111; border-radius: 16px; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; transition: transform .35s var(--ease-spring); box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 80; }
+.toast { position: fixed; left: 50%; bottom: calc(100px + var(--sbm)); transform: translate(-50%, calc(100% + 120px)); width: min(420px, calc(100% - 32px)); background: #fff; color: #111; border-radius: 16px; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; transition: transform .35s var(--ease-spring); box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 80; }
 .toast.in { transform: translate(-50%, 0); }
 .toast button { color: var(--link); font-weight: 600; }
 

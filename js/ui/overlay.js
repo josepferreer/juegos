@@ -20,7 +20,8 @@ export function openSheet(opts) {
   const foot = (primaryBtn || secondaryBtn) ? h('div', { class: 'sheet-foot' }, primaryBtn, secondaryBtn) : null;
   const panel = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title }, h('div', { class: 'grab' }), head, body, foot);
   layer().append(scrim, panel);
-  requestAnimationFrame(() => requestAnimationFrame(() => { scrim.classList.add('in'); panel.classList.add('in'); }));
+  void panel.offsetWidth; // fuerza el estilo inicial para que la transición arranque aunque no haya rAF
+  scrim.classList.add('in'); panel.classList.add('in');
   scrim.addEventListener('click', () => api.close());
   enableDragToClose(panel, head, () => api.close());
 
@@ -77,7 +78,8 @@ export function openAlert(opts) {
       h('div', { class: 'btns' }, btns));
     layer().append(scrim, box);
     if (opts.dismissable !== false) scrim.addEventListener('click', () => finish(null));
-    requestAnimationFrame(() => requestAnimationFrame(() => { scrim.classList.add('in'); box.classList.add('in'); }));
+    void box.offsetWidth;
+    scrim.classList.add('in'); box.classList.add('in');
     sfx.pop();
     setTimeout(() => btns[0]?.focus({ preventScroll: true }), 50);
   });
@@ -89,7 +91,8 @@ export function toast(message, action) {
   const el = h('div', { class: 'toast', role: 'status' }, h('span', null, message),
     action ? h('button', { onClick: () => { action.onClick(); hide(); } }, action.label) : null);
   document.body.append(el); toastEl = el;
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  void el.offsetWidth;
+  el.classList.add('in');
   const hide = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 400); };
   toastTimer = setTimeout(hide, action ? 4000 : 2400);
 }

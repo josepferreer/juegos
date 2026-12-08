@@ -1,6 +1,6 @@
 // Service worker: la app funciona sin conexión una vez abierta.
 // Sube VERSION en cada despliegue para que los móviles cojan los archivos nuevos.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `jaleo-${VERSION}`;
 const FONTS = 'jaleo-fonts';
 const CORE = [

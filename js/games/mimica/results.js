@@ -26,13 +26,18 @@ function countUp(el, to) {
 
 // ---------- Marcador ----------
 const INK = '#170b07';
-const metaRound = g => g.extraNo > 0 ? 'Ronda extra' : `Ronda ${Math.min(g.roundNo, g.config.rounds)} · ${g.config.rounds}`;
+const metaRound = g => g.extraNo > 0 ? `Ronda extra${g.extraNo > 1 ? ' ' + g.extraNo : ''}` : `Ronda ${Math.min(g.roundNo, g.config.rounds)} · ${g.config.rounds}`;
+const roundName = (g, rn) => {
+  const extras = [...new Set(g.turns.filter(t => t.extra).map(t => t.roundNo))].sort((a, b) => a - b);
+  const i = extras.indexOf(rn);
+  return i < 0 ? `Ronda ${rn}` : i === 0 ? 'Ronda extra' : `Ronda extra ${i + 1}`;
+};
 
 export function scoreboard(el, opts = {}) {
   const g = state.game;
   if (!g) return go(home);
   el.classList.add('has-fab', 'stagger');
-  const meta = opts.outcome === 'next-round' ? `Fin de la ronda ${g.roundNo - 1}` : g.status === 'playing' ? metaRound(g) : 'Final';
+  const meta = opts.outcome === 'next-round' ? `Fin de la ronda ${g.roundNo - 1}` : g.status === 'playing' ? metaRound(g) : g.status === 'tie' ? 'Empate' : 'Final';
 
   const cards = ranking(g).map(r => {
     const num = h('span', { class: 'd tnum', style: 'font-size:44px' }, '0');
@@ -133,9 +138,8 @@ export function historyScreen(el, { back }) {
       const turns = g.turns.filter(t => t.roundNo === rn && match(t));
       if (!turns.length) continue;
       const isOpen = open.has(rn) || !!query;
-      const extra = turns[0].extra;
       out.push(h('button', { class: 'round-label', 'aria-expanded': String(isOpen), onClick: () => { open.has(rn) ? open.delete(rn) : open.add(rn); render(); } },
-        extra ? 'Ronda extra' : `Ronda ${rn}`, isOpen ? null : icon('chev-right')));
+        roundName(g, rn), isOpen ? null : icon('chev-right')));
       if (isOpen) turns.slice().reverse().forEach(t => out.push(turnRow(t)));
     }
     list.replaceChildren(...(out.length ? out : [h('div', { class: 'muted', style: 'text-align:center;padding:30px 0' }, g.turns.length ? 'Sin resultados' : 'Aún no hay turnos')]));
@@ -175,7 +179,7 @@ export function openCorrection(turn, onSaved) {
     const r0 = rankOf(g, team.id), r1 = rankOf(sim, team.id);
     return [
       h('div', { style: 'display:flex;align-items:center;gap:10px;padding:2px 4px 6px;font-size:15px' }, dot(team.color),
-        h('b', null, name), h('span', { style: 'color:var(--sheet-muted);margin-left:auto' }, turn.extra ? 'Ronda extra' : `Ronda ${turn.roundNo}`)),
+        h('b', null, name), h('span', { style: 'color:var(--sheet-muted);margin-left:auto' }, roundName(g, turn.roundNo))),
       h('div', { class: 'grp' }, draft.map((c, i) => {
         const diff = c.ok !== turn.cards[i].ok;
         const yes = h('button', { class: 'ok' + (c.ok === true ? ' on' : ''), 'aria-label': `${c.w}: acertada`, 'aria-pressed': String(c.ok === true) }, icon('check'));

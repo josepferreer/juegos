@@ -63,7 +63,7 @@ export function turnIntro(el) {
   );
 }
 
-export const shortRound = g => g.extraNo > 0 ? 'Ronda extra' : `Ronda ${Math.min(g.roundNo, g.config.rounds)} · ${g.config.rounds}`;
+export const shortRound = g => g.extraNo > 0 ? `Ronda extra${g.extraNo > 1 ? ' ' + g.extraNo : ''}` : `Ronda ${Math.min(g.roundNo, g.config.rounds)} · ${g.config.rounds}`;
 
 const tokensEl = n => h('span', { class: 'tokens', 'aria-label': `${n} fichas` }, Array.from({ length: TOKENS_PER_TEAM }, (_, i) => h('i', { class: i < n ? '' : 'off' })));
 
