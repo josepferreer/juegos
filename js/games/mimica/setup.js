@@ -9,6 +9,9 @@ import {
   MIN_ROUNDS, MAX_ROUNDS,
 } from './engine.js';
 import { startTurn } from './flow.js';
+import { load, save } from '../../core/store.js';
+import { createRoom } from '../../sala/screens.js';
+import { home } from '../../screens/home.js';
 
 const fmt = n => n.toLocaleString('es-ES');
 
@@ -42,8 +45,13 @@ const navRow = (label, value, onClick) => h('div', { class: 'rw tap', role: 'but
 // ---------- Nueva partida ----------
 export function openNewGame() {
   const c = state.config;
+  let mode = load('mimica:mode', 'single');
+  const nameIn = h('input', { class: 'input', id: 'host-name', value: load('sala:name', ''), maxlength: '20', placeholder: 'Tu nombre', autocomplete: 'given-name', style: 'border:0;background:transparent;padding:12px 0;text-align:right;width:60%;margin-left:auto' });
   const body = () => {
     return [
+      h('div', { class: 'grp' },
+        h('div', { class: 'rw' }, h('span', null, 'Modo'), seg([['single', 'Un móvil'], ['sala', 'Sala']], mode, v => { mode = v; save('mimica:mode', v); refresh(); })),
+        mode === 'sala' ? h('div', { class: 'rw' }, h('span', null, 'Tu nombre'), nameIn) : null),
       h('div', { class: 'grp' }, navRow('Equipos', String(state.teams.length), () => openTeams(refresh))),
       h('div', { class: 'grp' },
         h('div', { class: 'rw' }, h('span', null, 'Segundos'), seg([[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.time, v => { c.time = v; saveSetup(); })),
@@ -57,13 +65,25 @@ export function openNewGame() {
   };
   const api = openSheet({
     title: 'Nueva partida', body: body(),
-    primary: { label: 'Empezar', onClick: () => start() },
+    primary: { label: mode === 'sala' ? 'Crear sala' : 'Empezar', onClick: () => start() },
   });
-  function refresh() { const top = api.body.scrollTop; api.setBody(body()); api.body.scrollTop = top; }
+  function refresh() { const top = api.body.scrollTop; api.setBody(body()); api.body.scrollTop = top; api.setPrimary(mode === 'sala' ? 'Crear sala' : 'Empezar'); }
 
+  let creating = false;
   async function start() {
     const pool = poolSize(c, state.myWords);
     if (pool < 10) { toast('Activa más categorías: hay muy pocas palabras'); return; }
+    if (mode === 'sala') {
+      const name = nameIn.value.trim();
+      if (!name) { toast('Escribe tu nombre'); nameIn.focus(); return; }
+      if (creating) return;
+      creating = true; api.setPrimary('Creando sala…', false);
+      save('sala:name', name);
+      try { await createRoom(name, home); api.close(); }
+      catch { toast('No se ha podido crear la sala. Revisa la conexión.'); api.setPrimary('Crear sala', true); }
+      creating = false;
+      return;
+    }
     if (state.game && state.game.status !== 'done') {
       const ok = await openAlert({
         tone: 'danger', icon: 'door', title: '¿Empezar una partida nueva?',

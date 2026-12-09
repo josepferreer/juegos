@@ -347,6 +347,32 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .word-line .n { color: #5e5e5e; }
 .word-line .sep { color: #3a3a3a; }
 
+.room-code { font-size: clamp(54px, 17vw, 70px); color: var(--accent); letter-spacing: .06em; }
+.qr { width: 84px; height: 84px; margin-left: auto; background: #fff; border-radius: 14px; padding: 6px; flex: none; }
+.qr svg { width: 100%; height: 100%; display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.p-chip { background: rgba(0,0,0,.14); color: inherit; border-radius: 99px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+.row-card .p-chip { background: var(--card-3); color: #fff; }
+.p-chip.off { opacity: .45; }
+.text-btn { align-self: center; color: var(--muted); font-size: 14px; padding: 10px 16px; }
+.btn-red { display: block; text-align: center; border-radius: 99px; padding: 18px; font-weight: 600; font-size: 16px; background: var(--bad-dark-soft); color: var(--bad-dark); transition: transform .1s; }
+.btn-red:active { transform: scale(.97); }
+.code-input { width: 100%; background: var(--card); border: 0; border-radius: 22px; padding: 18px 0 14px; text-align: center; font-size: 64px; letter-spacing: .35em; text-indent: .35em; color: var(--accent); outline: none; text-transform: uppercase; }
+.code-input::placeholder { color: #333; }
+.input.dark { background: var(--card); border: 0; color: #fff; font-size: 17px; padding: 16px; border-radius: 18px; }
+.center-msg { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.dots { display: flex; gap: 7px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: block; animation: blink 1.2s infinite; }
+.dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
+.progress-bars.on-color i { background: rgba(0,0,0,.18); }
+.progress-bars.on-color i.now { background: #fff; }
+.progress-bars.on-color i.ok { background: #170b07; }
+.progress-bars.on-color i.no { background: rgba(0,0,0,.08); }
+.fab.info.text { pointer-events: none; color: var(--muted); }
+.join-pill { align-self: center; background: var(--card); color: #ddd; border-radius: 99px; padding: 10px 18px; font-size: 14px; font-weight: 500; margin-top: -2px; transition: transform .12s; }
+.join-pill:active { transform: scale(.96); }
+
 canvas.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
 
 @media (prefers-reduced-motion: reduce) {

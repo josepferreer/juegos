@@ -7,6 +7,7 @@ export const ICONS = {
   'arrow-up': { d: ['M12 19V5', 'M6 11l6-6 6 6'] },
   'arrow-down': { d: ['M12 5v14', 'M6 13l6 6 6-6'] },
   x: { d: ['M18 6 6 18', 'M6 6l12 12'] },
+  share: { d: ['M12 3v12', 'M7 8l5-5 5 5', 'M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4'] },
   check: { d: ['M5 12.5l4.5 4.5L19 7.5'] },
   plus: { d: ['M12 5v14', 'M5 12h14'] },
   minus: { d: ['M5 12h14'] },

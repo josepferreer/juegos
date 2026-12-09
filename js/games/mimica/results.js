@@ -114,8 +114,12 @@ export function winnerScreen(el) {
 }
 
 // ---------- Historial ----------
-export function historyScreen(el, { back }) {
-  const g = state.game;
+// El historial y las correcciones trabajan sobre un «contexto»: la partida de este móvil
+// o, en el modo sala, la del anfitrión (que además la reparte a los demás al guardar).
+const singleCtx = { get game() { return state.game; }, save: () => saveGame() };
+
+export function historyScreen(el, { back, ctx = singleCtx }) {
+  const g = ctx.game;
   if (!g) return go(home);
   let query = '';
   const rounds = () => [...new Set(g.turns.map(t => t.roundNo))].sort((a, b) => b - a);
@@ -148,7 +152,7 @@ export function historyScreen(el, { back }) {
 
   function turnRow(t) {
     const team = getTeam(g, t.teamId);
-    return h('div', { class: 'row-card', role: 'button', tabindex: '0', style: 'flex-direction:column;align-items:stretch;gap:7px;cursor:pointer', onClick: () => openCorrection(t, render) },
+    return h('div', { class: 'row-card', role: 'button', tabindex: '0', style: 'flex-direction:column;align-items:stretch;gap:7px;cursor:pointer', onClick: () => openCorrection(t, render, ctx) },
       h('div', { style: 'display:flex;align-items:center;gap:8px' }, dot(team.color), h('b', null, playerLabel(g, t.teamId, t.playerId)),
         t.edits ? h('span', { class: 'edited' }, icon('pencil')) : null,
         h('span', { class: 'd', style: 'margin-left:auto;font-size:20px' }, `+${turnPoints(t)}`)),
@@ -160,8 +164,8 @@ export function historyScreen(el, { back }) {
 }
 
 // ---------- Corregir turno ----------
-export function openCorrection(turn, onSaved) {
-  const g = state.game;
+export function openCorrection(turn, onSaved, ctx = singleCtx) {
+  const g = ctx.game;
   const team = getTeam(g, turn.teamId);
   const name = playerLabel(g, turn.teamId, turn.playerId);
   let draft = turn.cards.map(c => ({ ...c }));
@@ -239,11 +243,11 @@ export function openCorrection(turn, onSaved) {
       settle(g);
       if (!sameSet(prevWinners, standings(g).winners)) g.celebrated = false;
     }
-    saveGame(); sfx.ok(); api.close();
+    ctx.save(); sfx.ok(); api.close();
     toast('Corrección guardada', { label: 'Deshacer', onClick: () => {
       Object.assign(turn, { cards: snapshot.cards, edits: snapshot.edits, delta: snapshot.delta });
       Object.assign(g, { status: snapshot.status, tied: snapshot.tied, acceptedTie: snapshot.acceptedTie, celebrated: snapshot.celebrated });
-      saveGame(); onSaved?.();
+      ctx.save(); onSaved?.();
     } });
     onSaved?.();
   }

@@ -13,6 +13,27 @@ const INK = '#170b07';
 const pts = c => (c.h ? 2 : 1);
 const ptsLabel = n => (n === 1 ? '1 punto' : `${n} puntos`);
 
+/**
+ * Las pantallas del turno (mano, cuenta atrás, juego y revisión) no saben de qué modo vienen:
+ * reciben un «adaptador» T con lo que necesitan. Este es el del modo un móvil; el modo sala tiene el suyo.
+ */
+export function singleAdapter() {
+  const { g, team, name } = slotInfo();
+  return {
+    mode: 'single', team, name, config: g.config,
+    tokens: () => team.tokens,
+    drawHand: n => draw(n),
+    drawOne: () => draw(1)[0] || null,
+    spendToken() { const [nc] = draw(1); if (!nc) return null; team.tokens--; g.turnSpent = (g.turnSpent || 0) + 1; saveGame(); return nc; },
+    undoToken() { team.tokens++; g.turnSpent = Math.max(0, (g.turnSpent || 0) - 1); saveGame(); },
+    emit() {},
+    onAnnul() {}, onNet() {},
+    confirm: cards => finishTurn(cards),
+    exit: () => exitToHome(),
+    canExit: true,
+  };
+}
+
 function slotInfo() {
   const g = state.game;
   const slot = currentSlot(g);
@@ -61,8 +82,13 @@ export function turnIntro(el) {
       h('div', { class: 'd', style: 'font-size:clamp(52px,16vw,72px)' }, team.name),
       h('div', { style: 'font-size:20px;font-weight:600;margin-top:8px' }, name)),
     h('div', { class: 'fab-wrap' },
-      h('button', { class: 'fab text', onClick: () => { unlockAudio(); sfx.pop(); g.config.cards ? go(handScreen) : go(countdown, null); } }, 'Empezar')),
+      h('button', { class: 'fab text', onClick: () => { unlockAudio(); sfx.pop(); startTurnScreens(singleAdapter()); } }, 'Empezar')),
   );
+}
+
+export function startTurnScreens(T) {
+  if (T.config.cards) go(handScreen, T);
+  else go(countdown, { T, hand: null });
 }
 
 export const shortRound = g => g.extraNo > 0 ? `Ronda extra${g.extraNo > 1 ? ' ' + g.extraNo : ''}` : `Ronda ${Math.min(g.roundNo, g.config.rounds)} · ${g.config.rounds}`;
@@ -70,9 +96,8 @@ export const shortRound = g => g.extraNo > 0 ? `Ronda extra${g.extraNo > 1 ? ' '
 const tokensEl = n => h('span', { class: 'tokens', 'aria-label': `${n} fichas` }, Array.from({ length: TOKENS_PER_TEAM }, (_, i) => h('i', { class: i < n ? '' : 'off' })));
 
 // ---------- Tu mano ----------
-export function handScreen(el) {
-  const { g, team, name } = slotInfo();
-  let hand = draw(g.config.cards);
+export function handScreen(el, T) {
+  let hand = T.drawHand(T.config.cards);
   let left = PREP_SECONDS;
   el.classList.add('has-fab');
 
@@ -91,9 +116,10 @@ export function handScreen(el) {
   );
 
   function render() {
-    tokBox.replaceChildren(tokensEl(team.tokens));
+    const tk = T.tokens();
+    tokBox.replaceChildren(tokensEl(tk));
     list.replaceChildren(...hand.map((c, i) => {
-      const under = h('div', { class: 'hand-under' + (team.tokens ? '' : ' empty') }, icon(team.tokens ? 'refresh' : 'x'), team.tokens ? 'Cambiar · 1 ficha' : 'Sin fichas');
+      const under = h('div', { class: 'hand-under' + (tk ? '' : ' empty') }, icon(tk ? 'refresh' : 'x'), tk ? 'Cambiar · 1 ficha' : 'Sin fichas');
       const card = h('div', { class: 'hand-card' },
         h('div', { class: 'wd' }, h('div', { class: 'd' }, c.w)),
         h('span', { class: 'hard-dot' + (c.h ? ' on' : ''), 'aria-label': c.h ? 'Difícil' : null }),
@@ -128,7 +154,7 @@ export function handScreen(el) {
             c.style.transform = `translateY(${o}px)`;
           });
         } else if (axis === 'x') {
-          const x = Math.min(0, dx) * (team.tokens ? 1 : 0.35);
+          const x = Math.min(0, dx) * (T.tokens() ? 1 : 0.35);
           card.style.transform = `translateX(${x}px)`;
           under.style.opacity = Math.min(1, -dx / 80);
         }
@@ -139,7 +165,7 @@ export function handScreen(el) {
           const [c] = hand.splice(i, 1); hand.splice(target, 0, c);
           card.style.transition = 'transform .18s'; card.style.transform = `translateY(${(target - i) * step}px)`;
           setTimeout(render, 180);
-        } else if (axis === 'x' && dx < -90 && team.tokens) {
+        } else if (axis === 'x' && dx < -90 && T.tokens()) {
           swap(i, card);
         } else {
           if (axis === 'x' && dx < -90) { sfx.nope(); card.classList.add('shake'); setTimeout(() => card.classList.remove('shake'), 400); toast('No os quedan fichas de cambio'); }
@@ -152,16 +178,16 @@ export function handScreen(el) {
   }
 
   function swap(i, card) {
-    const [nc] = draw(1);
+    const nc = T.spendToken();
     if (!nc) { toast('No quedan más palabras'); render(); return; }
     const old = hand[i];
-    team.tokens--; g.turnSpent = (g.turnSpent || 0) + 1; saveGame(); sfx.swap(); vibrate(15);
+    sfx.swap(); vibrate(15);
     card.style.transition = 'transform .25s ease-in, opacity .25s'; card.style.transform = 'translateX(-120%) rotate(-8deg)'; card.style.opacity = 0;
     setTimeout(() => {
       hand[i] = nc; render();
       const n = list.children[i]?.querySelector('.hand-card');
       n?.animate([{ transform: 'translateX(110%) rotate(6deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.34,1.4,.64,1)' });
-      toast(`«${old.w}» cambiada por «${nc.w}»`, { label: 'Deshacer', onClick: () => { hand[i] = old; team.tokens++; g.turnSpent = Math.max(0, (g.turnSpent || 0) - 1); saveGame(); render(); } });
+      toast(`«${old.w}» cambiada por «${nc.w}»`, { label: 'Deshacer', onClick: () => { hand[i] = old; T.undoToken(); render(); } });
     }, 250);
   }
 
@@ -180,14 +206,16 @@ export function handScreen(el) {
   function begin() {
     if (started) return; started = true;
     clearInterval(timer); unlockAudio();
-    go(countdown, hand);
+    T.emit({ phase: 'countdown' });
+    go(countdown, { T, hand });
   }
   render();
+  T.emit({ phase: 'prep' });
   return () => clearInterval(timer);
 }
 
 // ---------- Cuenta atrás ----------
-export function countdown(el, hand) {
+export function countdown(el, { T, hand }) {
   keepAwake(true);
   el.style.justifyContent = 'center'; el.style.alignItems = 'center'; el.style.textAlign = 'center';
   const num = h('div', { class: 'big-count' }, '3');
@@ -199,14 +227,13 @@ export function countdown(el, hand) {
   };
   [3, 2, 1].forEach((n, i) => timers.push(setTimeout(() => { show(String(n)); sfx.beep(); vibrate(20); }, i * 850)));
   timers.push(setTimeout(() => { show('¡Ya!', true); sfx.go(); vibrate(60); }, 3 * 850));
-  timers.push(setTimeout(() => go(playScreen, hand), 3 * 850 + 520));
+  timers.push(setTimeout(() => go(playScreen, { T, hand }), 3 * 850 + 520));
   return () => timers.forEach(clearTimeout);
 }
 
 // ---------- Jugando ----------
-export function playScreen(el, hand) {
-  const { g, team, name } = slotInfo();
-  const cfg = g.config;
+export function playScreen(el, { T, hand }) {
+  const cfg = T.config;
   const limited = cfg.cards > 0;
   const queue = limited ? hand.slice() : [];
   const done = [];
@@ -255,8 +282,9 @@ export function playScreen(el, hand) {
   }
 
   function nextCard() {
-    current = limited ? (queue.shift() || null) : (draw(1)[0] || null);
+    current = limited ? (queue.shift() || null) : T.drawOne();
     if (!current) { finish('hand'); return; }
+    sendLive();
     const card = h('div', { class: 'word-card', role: 'group', 'aria-label': `Palabra: ${current.w}` },
       h('span', { class: 'd w' }, current.w));
     zone.append(card);
@@ -287,10 +315,10 @@ export function playScreen(el, hand) {
     });
   }
 
-  function resolve(ok, cardEl) {
+  function resolve(ok, cardEl, forced) {
     if (!running || busy || !current) return false;
     const card = cardEl || zone.querySelector('.word-card:not(.back)');
-    if (!ok && passesLeft() <= 0) {
+    if (!ok && !forced && passesLeft() <= 0) {
       sfx.nope(); vibrate([10, 30, 10]);
       card?.classList.add('shake'); setTimeout(() => card?.classList.remove('shake'), 400);
       toast('Ya no podéis pasar más cartas en este turno');
@@ -299,6 +327,7 @@ export function playScreen(el, hand) {
     busy = true;
     if (!ok) passes++;
     current.ok = ok; done.push(current);
+    T.emit({ fx: ok ? 'ok' : 'pass', w: current.w });
     if (ok) {
       sfx.ok(); vibrate(30);
       floatPts.textContent = `+${pts(current)}`;
@@ -326,24 +355,39 @@ export function playScreen(el, hand) {
     const low = s <= 10;
     clock.classList.toggle('low', low);
     barFill.style.background = low ? '#FF6B5B' : '';
-    if (s !== lastSec) { if (s <= 5 && s > 0) { sfx.tick(); vibrate(10); } lastSec = s; }
+    if (s !== lastSec) { if (s <= 5 && s > 0) { sfx.tick(); vibrate(10); } lastSec = s; sendLive(); }
     if (remaining <= 0) { finish('time'); return; }
-    raf = requestAnimationFrame(loop);
+    raf = setTimeout(loop, 100); // temporizador simple: no depende de que la pestaña pinte fotogramas
   }
-  function startClock() { endAt = performance.now() + remaining; running = true; loop(); }
+  function startClock() { endAt = performance.now() + remaining; running = true; loop(); sendLive(); }
+  function sendLive() {
+    const rem = running ? Math.max(0, endAt - performance.now()) : remaining;
+    T.emit({ phase: 'play', live: { remaining: Math.round(rem), paused: !running && !finished, word: current?.w || null,
+      progress: limited ? hand.map(c => { const r = done.find(d => d === c); return r ? (r.ok ? 'ok' : 'no') : c === current ? 'now' : ''; }) : null } });
+  }
+  // «Ha hablado»: un rival anula la carta actual; cuenta como pasada aunque no queden pases.
+  T.onAnnul(by => {
+    if (!running || busy || !current || finished) return;
+    const card = zone.querySelector('.word-card:not(.back)');
+    passes--; // no gasta pase
+    toast(`${by} ha anulado «${current.w}»`);
+    resolve(false, card, true);
+  });
+  T.onNet(online => { if (!online && running) pause('net'); });
 
-  async function pause() {
+  async function pause(reason) {
     if (!running || finished) return;
-    running = false; cancelAnimationFrame(raf);
+    running = false; clearTimeout(raf);
     remaining = Math.max(0, endAt - performance.now());
     zone.style.visibility = 'hidden';
+    sendLive();
     const v = await openAlert({
-      tone: 'info', icon: 'pause', title: 'Pausa', dismissable: false,
+      tone: 'info', icon: 'pause', title: reason === 'net' ? 'Sin conexión' : 'Pausa', dismissable: false,
       buttons: [
         { label: 'Seguir', value: 'go', kind: 'primary' },
         { label: 'Terminar turno', value: 'end', kind: 'ghost' },
-        { label: 'Salir', value: 'exit', kind: 'ghost-danger' },
-      ],
+        T.canExit ? { label: 'Salir', value: 'exit', kind: 'ghost-danger' } : null,
+      ].filter(Boolean),
     });
     if (!isCurrent(el)) return;
     if (v === 'end') { zone.style.visibility = ''; finish('manual'); return; }
@@ -353,7 +397,7 @@ export function playScreen(el, hand) {
         body: 'La partida queda guardada. Este turno se repetirá.',
         buttons: [{ label: 'Salir a la portada', value: true, kind: 'primary' }, { label: 'Seguir jugando', value: false, kind: 'ghost' }],
       });
-      if (out) { finished = true; exitToHome(); return; }
+      if (out) { finished = true; T.exit(); return; }
     }
     zone.style.visibility = '';
     startClock();
@@ -364,10 +408,11 @@ export function playScreen(el, hand) {
 
   async function finish(reason) {
     if (finished) return; finished = true;
-    running = false; cancelAnimationFrame(raf);
+    running = false; clearTimeout(raf);
     const cards = done.slice();
     if (current && !done.includes(current)) cards.push({ ...current, ok: null });
     queue.forEach(c => cards.push({ ...c, ok: null }));
+    T.emit({ phase: 'review', fx: reason === 'time' ? 'time' : null, live: null });
     if (reason === 'time') {
       sfx.buzz(); vibrate([200, 80, 200]);
       el.classList.add('shake');
@@ -376,18 +421,18 @@ export function playScreen(el, hand) {
     } else if (reason === 'hand') {
       await wait(250);
     }
-    if (isCurrent(el)) go(reviewScreen, { cards, reason });
+    if (isCurrent(el)) go(reviewScreen, { T, cards, reason });
   }
 
   updateInfo();
   nextCard();
   startClock();
-  return () => { running = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVisibility); };
+  return () => { running = false; clearTimeout(raf); document.removeEventListener('visibilitychange', onVisibility); };
 }
 
 // ---------- Revisión ----------
-export function reviewScreen(el, { cards, reason }) {
-  const { team } = slotInfo();
+export function reviewScreen(el, { T, cards, reason }) {
+  const team = T.team;
   keepAwake(false);
   el.classList.add('has-fab');
   const ptsEl = h('div', { class: 'd', style: 'font-size:28px' });
@@ -397,7 +442,7 @@ export function reviewScreen(el, { cards, reason }) {
     h('div', { class: 'team-card', style: { background: team.color, color: INK, minHeight: '150px' } },
       h('div', { class: 'd', style: 'font-size:clamp(44px,13vw,56px)' }, title), ptsEl),
     list,
-    h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', onClick: () => { sfx.pop(); finishTurn(cards); } }, 'Confirmar')),
+    h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', onClick: () => { sfx.pop(); T.confirm(cards); } }, 'Confirmar')),
   );
 
   function render() {
