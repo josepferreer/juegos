@@ -1,6 +1,6 @@
 // Service worker: la app funciona sin conexión una vez abierta.
 // Sube VERSION en cada despliegue para que los móviles cojan los archivos nuevos.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const CACHE = `jaleo-${VERSION}`;
 const FONTS = 'jaleo-fonts';
 const CORE = [
@@ -10,7 +10,7 @@ const CORE = [
   './js/screens/home.js', './js/screens/settings.js',
   './js/games/mimica/engine.js', './js/games/mimica/words.js', './js/games/mimica/state.js',
   './js/games/mimica/flow.js', './js/games/mimica/setup.js', './js/games/mimica/turn.js', './js/games/mimica/results.js',
-  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',
+  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/icon-maskable-512.png',
   './js/ui/art.js',
   './js/net/transport.js', './js/sala/host.js', './js/sala/client.js', './js/sala/screens.js',
 ];
