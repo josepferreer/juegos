@@ -17,7 +17,10 @@ export const state = {
 };
 
 export function saveSetup() { save('mimica:config', state.config); save('mimica:teams', state.teams); }
-export function saveGame() { state.game ? save('mimica:game', state.game) : remove('mimica:game'); }
+export function saveGame() {
+  if (state.game) { save('mimica:game', state.game); save('last', 'mimica'); }
+  else remove('mimica:game');
+}
 export function clearGame() { state.game = null; saveGame(); }
 export function saveMyWords() { save('myWords', state.myWords); }
 export function saveUsed() { save('usedWords', [...state.globalUsed]); }

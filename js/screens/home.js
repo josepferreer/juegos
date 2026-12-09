@@ -9,6 +9,10 @@ import { ART, LOGO } from '../ui/art.js';
 import { savedSession } from '../sala/client.js';
 import { joinScreen, resumeRoom } from '../sala/screens.js';
 import { toast } from '../ui/overlay.js';
+import { load } from '../core/store.js';
+import { state as impState } from '../games/impostor/state.js';
+import { openNewGame as openImpostor } from '../games/impostor/setup.js';
+import { resumeGame as resumeImpostor } from '../games/impostor/screens.js';
 
 function gameCard({ id, name, bg, ink, size, onClick, cls = '' }) {
   const card = h('div', {
@@ -25,7 +29,11 @@ function gameCard({ id, name, bg, ink, size, onClick, cls = '' }) {
 export function home(el) {
   const g = state.game;
   const room = savedSession();
-  const canResume = room || (g && g.status !== 'done');
+  const mimOn = g && g.status !== 'done';
+  const impOn = impState.game && impState.game.status !== 'done';
+  // Si hay dos partidas a medias, se continúa la última que se jugó.
+  const resumeImp = impOn && (!mimOn || load('last', 'mimica') === 'impostor');
+  const canResume = room || mimOn || impOn;
   el.classList.add('stagger');
   if (canResume) el.classList.add('has-fab');
 
@@ -38,13 +46,14 @@ export function home(el) {
     h('h1', { class: 'd', style: 'font-size:clamp(46px,14vw,58px);margin:10px 0 4px;text-align:center' }, '¿A qué', h('br'), 'jugamos?'),
     h('button', { class: 'join-pill', onClick: () => go(joinScreen, { home }) }, 'Unirse a una sala'),
     gameCard({ id: 'mimica', name: 'Mímica', bg: '#C8A8F0', ink: '#1a1033', size: 'clamp(56px,17vw,72px)', cls: 'hero', onClick: () => openNewGame() }),
+    gameCard({ id: 'impostor', name: 'Impostor', bg: '#FFD15C', ink: '#2a2108', size: '44px', cls: 'wide', onClick: () => openImpostor() }),
     h('div', { class: 'soon-label' }, 'Próximamente'),
     h('div', { class: 'soon-grid' },
       gameCard({ id: 'dibujar', name: 'Dibujar', bg: '#FF6B5B', ink: '#2a0b07', size: '26px' }),
-      gameCard({ id: 'impostor', name: 'Impostor', bg: '#FFD15C', ink: '#2a2108', size: '26px' })),
-    gameCard({ id: 'beber', name: 'Juegos de beber', bg: '#4FD1C5', ink: '#06231f', size: '30px', cls: 'wide' }),
+      gameCard({ id: 'beber', name: 'Juegos de beber', bg: '#4FD1C5', ink: '#06231f', size: '24px' })),
     canResume ? h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', onClick: () => {
       if (room) resumeRoom(room, home).catch(() => toast('No se ha podido volver a la sala'));
+      else if (resumeImp) resumeImpostor();
       else resumeGame();
     } }, room ? 'Volver a la sala' : 'Continuar partida')) : null,
   );

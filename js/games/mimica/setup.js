@@ -11,38 +11,10 @@ import {
 import { startTurn } from './flow.js';
 import { load, save } from '../../core/store.js';
 import { createRoom } from '../../sala/screens.js';
+import { seg, stepper, navRow, field } from '../../ui/form.js';
 import { home } from '../../screens/home.js';
 
 const fmt = n => n.toLocaleString('es-ES');
-
-function seg(options, value, onPick, full = false) {
-  const wrap = h('div', { class: full ? 'seg full' : 'seg', role: 'radiogroup' });
-  options.forEach(([v, label]) => {
-    const b = h('button', { class: v === value ? 'on' : '', role: 'radio', 'aria-checked': String(v === value) }, label);
-    b.addEventListener('click', () => {
-      [...wrap.children].forEach(x => { x.classList.remove('on'); x.setAttribute('aria-checked', 'false'); });
-      b.classList.add('on'); b.setAttribute('aria-checked', 'true'); sfx.tap(); onPick(v);
-    });
-    wrap.append(b);
-  });
-  return wrap;
-}
-
-function stepper(value, min, max, onChange) {
-  const val = h('span', { class: 'tnum', style: 'min-width:14px;text-align:center' }, String(value));
-  const minus = h('button', { 'aria-label': 'Menos' }, icon('minus'));
-  const plus = h('button', { 'aria-label': 'Más' }, icon('plus'));
-  const sync = () => { val.textContent = value; minus.disabled = value <= min; plus.disabled = value >= max; };
-  minus.addEventListener('click', () => { if (value > min) { value--; sync(); sfx.tap(); onChange(value); } });
-  plus.addEventListener('click', () => { if (value < max) { value++; sync(); sfx.tap(); onChange(value); } });
-  sync();
-  return h('div', { class: 'stepper' }, minus, val, plus);
-}
-
-const navRow = (label, value, onClick) => h('div', { class: 'rw tap', role: 'button', tabindex: '0', onClick },
-  h('span', { class: 'lbl' }, label), h('span', { class: 'end' }, h('span', { class: 'v' }, value), icon('chev-right')));
-
-const field = (label, control) => h('div', { class: 'field' }, h('div', { class: 'f-label' }, label), control);
 
 const LEVELS = [['easy', 'Fácil'], ['mix', 'Mix'], ['hard', 'Difícil']];
 const activeCats = () => state.config.cats.filter(id => id !== 'mis' || state.myWords.length).length;

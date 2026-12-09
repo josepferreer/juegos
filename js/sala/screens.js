@@ -151,7 +151,7 @@ function lobbyHost(el, c) {
 
   async function moveMenu(p) {
     const v = await openAlert({
-      tone: 'info', icon: 'users', title: p.name,
+      tone: 'info', icon: 'users', title: p.name, menu: true,
       buttons: c.snap.teams.map(t => ({ label: t.name, value: t.id, kind: p.teamId === t.id ? 'primary' : 'ghost' })).concat({ label: 'Cancelar', value: null, kind: 'ghost' }),
     });
     if (v) host.movePlayer(p.id, v);

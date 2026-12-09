@@ -45,9 +45,9 @@ function slotInfo() {
 
 export async function gameMenu(onResume) {
   const v = await openAlert({
-    tone: 'info', icon: 'dots', title: 'Partida en curso',
+    tone: 'info', icon: 'dots', title: 'Partida en curso', menu: true,
     buttons: [
-      { label: 'Seguir jugando', value: 'go', kind: 'primary' },
+      { label: 'Seguir jugando', value: 'go', cancel: true },
       { label: 'Ver historial', value: 'hist', kind: 'ghost' },
       { label: 'Salir a la portada', value: 'home', kind: 'ghost' },
       { label: 'Terminar partida', value: 'end', kind: 'ghost-danger' },
@@ -382,9 +382,9 @@ export function playScreen(el, { T, hand }) {
     zone.style.visibility = 'hidden';
     sendLive();
     const v = await openAlert({
-      tone: 'info', icon: 'pause', title: reason === 'net' ? 'Sin conexión' : 'Pausa', dismissable: false,
+      tone: 'info', icon: 'pause', title: reason === 'net' ? 'Sin conexión' : 'Pausa', dismissable: false, menu: true,
       buttons: [
-        { label: 'Seguir', value: 'go', kind: 'primary' },
+        { label: 'Seguir', value: 'go', cancel: true },
         { label: 'Terminar turno', value: 'end', kind: 'ghost' },
         T.canExit ? { label: 'Salir', value: 'exit', kind: 'ghost-danger' } : null,
       ].filter(Boolean),

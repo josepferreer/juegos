@@ -55,33 +55,48 @@ function enableDragToClose(panel, handle, close) {
 }
 
 /**
- * Alerta centrada. Devuelve una promesa con el `value` del botón pulsado (o null si se descarta).
- * opts: { tone:'info'|'warn'|'danger', icon, title, data:Node, body, buttons:[{label, value, kind:'primary'|'danger'|'ghost'|'ghost-danger'}], dismissable }
+ * Alerta abajo, al alcance del pulgar: una tarjeta con el título y las acciones y, aparte,
+ * otra con la opción de cancelar, para no pulsar la acción sin querer.
+ * Devuelve una promesa con el `value` del botón pulsado (o null si se descarta tocando fuera).
+ * opts: { title, data:Node, body, menu, buttons:[{label, value, kind:'primary'|'danger'|'ghost'|'ghost-danger', cancel}], dismissable }
+ * - La opción de cancelar es la marcada con `cancel` o, si no hay ninguna, la última «ghost».
+ * - `menu`: las opciones salen como filas de una lista (menú de la partida, pausa…).
+ * `tone` e `icon` se aceptan por compatibilidad, pero ya no se pintan.
  */
 export function openAlert(opts) {
   return new Promise(resolve => {
     const scrim = h('div', { class: 'scrim' });
     const finish = value => {
       scrim.classList.remove('in'); box.classList.remove('in');
-      setTimeout(() => { scrim.remove(); box.remove(); }, 260);
+      setTimeout(() => { scrim.remove(); box.remove(); }, 300);
       resolve(value);
     };
-    const btns = opts.buttons.map(b => h('button', {
-      class: 'btn' + ({ danger: ' danger', ghost: ' ghost', 'ghost-danger': ' ghost danger' }[b.kind] || ''),
-      onClick: () => finish(b.value),
-    }, b.label));
-    const box = h('div', { class: 'alert', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': opts.title },
-      h('span', { class: 'ic ' + (opts.tone || 'info') }, icon(opts.icon || 'alert')),
-      h('div', { class: 'h' }, opts.title),
+    const all = opts.buttons;
+    let ci = all.findIndex(b => b.cancel);
+    if (ci < 0 && all.length > 1 && all[all.length - 1].kind === 'ghost') ci = all.length - 1;
+    const cancel = ci >= 0 ? all[ci] : null;
+    const actions = all.filter((_, i) => i !== ci);
+
+    const btns = opts.menu
+      ? actions.map(b => h('button', { class: 'al-opt' + (b.kind === 'danger' || b.kind === 'ghost-danger' ? ' danger' : ''), onClick: () => finish(b.value) },
+        h('span', null, b.label), b.kind === 'primary' ? icon('check') : b.kind?.includes('danger') ? null : icon('chev-right')))
+      : actions.map(b => h('button', {
+        class: 'btn' + ({ danger: ' danger', ghost: ' soft', 'ghost-danger': ' soft danger-text' }[b.kind] || ''),
+        onClick: () => finish(b.value),
+      }, b.label));
+    const main = h('div', { class: 'al-card' + (opts.menu ? ' menu' : '') },
+      opts.title ? h('div', { class: 'h' }, opts.title) : null,
       opts.data ? h('div', { class: 'data' }, opts.data) : null,
       opts.body ? h('div', { class: 'b' }, opts.body) : null,
-      h('div', { class: 'btns' }, btns));
+      btns.length ? h('div', { class: opts.menu ? 'al-list' : 'btns' }, btns) : null);
+    const cancelBtn = cancel && h('button', { class: 'al-card al-cancel', onClick: () => finish(cancel.value) }, cancel.label);
+    const box = h('div', { class: 'alert', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': opts.title || 'Aviso' }, main, cancelBtn);
     layer().append(scrim, box);
     if (opts.dismissable !== false) scrim.addEventListener('click', () => finish(null));
     void box.offsetWidth;
     scrim.classList.add('in'); box.classList.add('in');
     sfx.pop();
-    setTimeout(() => btns[0]?.focus({ preventScroll: true }), 50);
+    setTimeout(() => (btns[0] || cancelBtn)?.focus({ preventScroll: true }), 50);
   });
 }
 

@@ -4,6 +4,10 @@ import { openSheet, openAlert, toast } from '../ui/overlay.js';
 import { settings, saveSettings } from '../core/store.js';
 import { sfx } from '../core/sound.js';
 import { state, saveMyWords, resetUsedWords } from '../games/mimica/state.js';
+import { state as impState, resetUsedWords as resetImpUsed } from '../games/impostor/state.js';
+
+// «No repetir» y «Reiniciar» valen para todos los juegos, aunque cada uno guarde sus palabras usadas aparte.
+const usedCount = () => state.globalUsed.size + impState.used.size;
 
 export function switchRow(label, key, onChange) {
   const sw = h('button', { class: 'switch', role: 'switch', 'aria-checked': String(!!settings[key]), 'aria-label': label });
@@ -26,19 +30,19 @@ export function openSettings() {
         h('span', null, 'Mis palabras'), h('span', { class: 'end' }, String(state.myWords.length), icon('chev-right'))),
       switchRow('No repetir entre partidas', 'noRepeat'),
       h('div', { class: 'rw tap', onClick: resetUsed }, h('span', { class: 'danger' }, 'Reiniciar palabras usadas'),
-        h('span', { class: 'end' }, String(state.globalUsed.size)))),
+        h('span', { class: 'end' }, String(usedCount())))),
   ];
   const api = openSheet({ title: 'Ajustes', body: body() });
 
   async function resetUsed() {
-    const n = state.globalUsed.size;
+    const n = usedCount();
     if (!n) { toast('Aún no ha salido ninguna palabra'); return; }
     const ok = await openAlert({
       tone: 'danger', icon: 'refresh', title: '¿Reiniciar las palabras usadas?',
       body: `Las ${n} palabras que ya han salido podrán volver a aparecer en las próximas partidas.`,
       buttons: [{ label: 'Reiniciar', value: true, kind: 'danger' }, { label: 'Cancelar', value: false, kind: 'ghost' }],
     });
-    if (ok) { resetUsedWords(); api.setBody(body()); toast('Palabras reiniciadas'); }
+    if (ok) { resetUsedWords(); resetImpUsed(); api.setBody(body()); toast('Palabras reiniciadas'); }
   }
 }
 
