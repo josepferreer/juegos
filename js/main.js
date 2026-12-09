@@ -16,6 +16,12 @@ if (invite) {
 // Los navegadores móviles solo dejan sonar el audio tras un primer toque.
 window.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
 
+// El contorno de foco solo se enseña a quien navega con teclado; con el dedo no aparece nunca,
+// ni cuando la app enfoca un botón por su cuenta (p. ej. el «Vale» de una alerta).
+const root = document.documentElement;
+window.addEventListener('keydown', e => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) root.classList.add('kbd'); }, true);
+window.addEventListener('pointerdown', () => root.classList.remove('kbd'), true);
+
 // Evita el zoom con doble toque en iOS durante el juego.
 let lastTouch = 0;
 document.addEventListener('touchend', e => {

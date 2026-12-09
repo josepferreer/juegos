@@ -195,7 +195,7 @@ function lobbyGuest(el, c) {
       s.teams.map(t => {
         const card = teamCard(t, [
           h('div', { class: 'd', style: 'font-size:24px' }, t.name),
-          h('div', { style: 'font-size:13px;font-weight:600;margin-top:4px;min-height:18px' }, s.players.filter(p => p.teamId === t.id).map(p => p.name).join(' · ')),
+          h('div', { style: 'font-size:15px;font-weight:600;margin-top:4px;min-height:20px' }, s.players.filter(p => p.teamId === t.id).map(p => p.name).join(' · ')),
         ], { minHeight: '0', padding: '16px 18px', cursor: 'pointer', opacity: mine && mine !== t.id ? '.5' : '1', boxShadow: mine === t.id ? '0 0 0 3px #000, 0 0 0 5px #fff' : 'none' });
         card.addEventListener('click', () => { c.send({ t: 'team', teamId: t.id }); sfx.tap(); vibrate(10); });
         return card;

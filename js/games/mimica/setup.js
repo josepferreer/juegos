@@ -15,8 +15,8 @@ import { home } from '../../screens/home.js';
 
 const fmt = n => n.toLocaleString('es-ES');
 
-function seg(options, value, onPick) {
-  const wrap = h('div', { class: 'seg', role: 'radiogroup' });
+function seg(options, value, onPick, full = false) {
+  const wrap = h('div', { class: full ? 'seg full' : 'seg', role: 'radiogroup' });
   options.forEach(([v, label]) => {
     const b = h('button', { class: v === value ? 'on' : '', role: 'radio', 'aria-checked': String(v === value) }, label);
     b.addEventListener('click', () => {
@@ -40,29 +40,45 @@ function stepper(value, min, max, onChange) {
 }
 
 const navRow = (label, value, onClick) => h('div', { class: 'rw tap', role: 'button', tabindex: '0', onClick },
-  h('span', null, label), h('span', { class: 'end' }, value, icon('chev-right')));
+  h('span', { class: 'lbl' }, label), h('span', { class: 'end' }, h('span', { class: 'v' }, value), icon('chev-right')));
+
+const field = (label, control) => h('div', { class: 'field' }, h('div', { class: 'f-label' }, label), control);
+
+const LEVELS = [['easy', 'Fácil'], ['mix', 'Mix'], ['hard', 'Difícil']];
+const activeCats = () => state.config.cats.filter(id => id !== 'mis' || state.myWords.length).length;
+const totalCats = () => CATEGORIES.length + (state.myWords.length ? 1 : 0);
+
+/** Resumen corto de «Más opciones» para que quepa en una línea: dificultad y categorías. */
+function moreSummary() {
+  const n = activeCats();
+  return `${LEVELS.find(([v]) => v === state.config.level)?.[1] || 'Mix'} · ${n} ${n === 1 ? 'categoría' : 'categorías'}`;
+}
 
 // ---------- Nueva partida ----------
 export function openNewGame() {
   const c = state.config;
   let mode = load('mimica:mode', 'single');
   const nameIn = h('input', { class: 'input', id: 'host-name', value: load('sala:name', ''), maxlength: '20', placeholder: 'Tu nombre', autocomplete: 'given-name', style: 'border:0;background:transparent;padding:12px 0;text-align:right;width:60%;margin-left:auto' });
-  const body = () => {
-    return [
-      h('div', { class: 'grp' },
-        h('div', { class: 'rw' }, h('span', null, 'Modo'), seg([['single', 'Un móvil'], ['sala', 'Sala']], mode, v => { mode = v; save('mimica:mode', v); refresh(); })),
-        mode === 'sala' ? h('div', { class: 'rw' }, h('span', null, 'Tu nombre'), nameIn) : null),
-      h('div', { class: 'grp' }, navRow('Equipos', String(state.teams.length), () => openTeams(refresh))),
-      h('div', { class: 'grp' },
-        h('div', { class: 'rw' }, h('span', null, 'Segundos'), seg([[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.time, v => { c.time = v; saveSetup(); })),
-        h('div', { class: 'rw' }, h('span', null, 'Cartas'), seg([[4, '4'], [6, '6'], [8, '8'], [0, '∞']], c.cards, v => { c.cards = v; saveSetup(); })),
-        h('div', { class: 'rw' }, h('span', null, 'Nivel'), seg([['easy', 'Fácil'], ['mix', 'Mix'], ['hard', 'Difícil']], c.level, v => { c.level = v; saveSetup(); refresh(); })),
-        h('div', { class: 'rw' }, h('span', null, 'Pases'), seg([[0, '∞'], [1, '1'], [2, '2'], [3, '3']], c.passLimit, v => { c.passLimit = v; saveSetup(); }))),
-      h('div', { class: 'grp' },
-        h('div', { class: 'rw' }, h('span', null, 'Rondas'), stepper(c.rounds, MIN_ROUNDS, MAX_ROUNDS, v => { c.rounds = v; saveSetup(); })),
-        navRow('Categorías', String(c.cats.filter(id => id !== 'mis' || state.myWords.length).length), () => openCategories(refresh))),
-    ];
-  };
+  const teamRow = t => h('div', { class: 'rw tap team-rw', role: 'button', tabindex: '0', onClick: () => openTeamEditor(t, refresh) },
+    dot(t.color),
+    h('div', { style: 'min-width:0' }, h('div', { class: 'nm' }, t.name),
+      // En modo sala cada uno elige equipo desde su móvil: aquí no hay jugadores que enseñar.
+      mode === 'sala' ? null : h('div', { class: 'sub' }, t.players.map((_, i) => playerDisplay(t, i)).join(', '))),
+    h('span', { class: 'end' }, icon('chev-right')));
+  const body = () => h('div', { class: 'form' },
+    seg([['single', 'Un móvil'], ['sala', 'Sala']], mode, v => { mode = v; save('mimica:mode', v); refresh(); }, true),
+    mode === 'sala' ? h('div', { class: 'grp' }, h('div', { class: 'rw' }, h('span', null, 'Tu nombre'), nameIn)) : null,
+    field('Equipos', h('div', { class: 'grp' },
+      state.teams.map(teamRow),
+      state.teams.length < MAX_TEAMS
+        ? h('div', { class: 'rw tap', role: 'button', tabindex: '0', onClick: () => openTeamEditor(null, refresh) }, h('span', { class: 'link' }, icon('plus'), 'Añadir equipo'))
+        : null)),
+    field('Tiempo por turno', seg([[30, '30 s'], [45, '45 s'], [60, '60 s'], [90, '90 s']], c.time, v => { c.time = v; saveSetup(); }, true)),
+    field('Cartas por turno', seg([[4, '4'], [6, '6'], [8, '8'], [0, 'Sin límite']], c.cards, v => { c.cards = v; saveSetup(); }, true)),
+    h('div', { class: 'grp' },
+      h('div', { class: 'rw' }, h('span', null, 'Rondas'), stepper(c.rounds, MIN_ROUNDS, MAX_ROUNDS, v => { c.rounds = v; saveSetup(); })),
+      navRow('Más opciones', moreSummary(), () => openMoreOptions(refresh))),
+  );
   const api = openSheet({
     title: 'Nueva partida', body: body(),
     primary: { label: mode === 'sala' ? 'Crear sala' : 'Empezar', onClick: () => start() },
@@ -99,22 +115,15 @@ export function openNewGame() {
   }
 }
 
-// ---------- Equipos ----------
-export function openTeams(onChange) {
-  const body = () => {
-    return [
-      h('div', { class: 'grp' }, state.teams.map(t => h('div', { class: 'rw tap', role: 'button', tabindex: '0', onClick: () => openTeamEditor(t, refresh) },
-        dot(t.color),
-        h('div', { style: 'min-width:0' }, h('div', { style: 'font-weight:600' }, t.name),
-          h('div', { class: 'sub', style: 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, t.players.map((_, i) => playerDisplay(t, i)).join(', '))),
-        h('span', { class: 'end' }, icon('chev-right'))))),
-      state.teams.length < MAX_TEAMS
-        ? h('div', { class: 'grp' }, h('div', { class: 'rw tap', role: 'button', tabindex: '0', onClick: () => openTeamEditor(null, refresh) },
-          h('span', { class: 'link' }, icon('plus'), 'Añadir equipo')))
-        : null,
-    ];
-  };
-  const api = openSheet({ title: 'Equipos', back: true, body: body(), primary: { label: 'Listo', onClick: a => a.close() }, onClose: onChange });
+// ---------- Más opciones ----------
+export function openMoreOptions(onChange) {
+  const c = state.config;
+  const body = () => h('div', { class: 'form' },
+    field('Dificultad', seg(LEVELS, c.level, v => { c.level = v; saveSetup(); onChange?.(); }, true)),
+    field('Pases por turno', seg([[0, 'Sin límite'], [1, '1'], [2, '2'], [3, '3']], c.passLimit, v => { c.passLimit = v; saveSetup(); onChange?.(); }, true)),
+    h('div', { class: 'grp' }, navRow('Categorías', activeCats() === totalCats() ? 'Todas' : `${activeCats()} de ${totalCats()}`, () => openCategories(refresh))),
+  );
+  const api = openSheet({ title: 'Más opciones', back: true, body: body(), primary: { label: 'Listo', onClick: a => a.close() } });
   function refresh() { api.setBody(body()); onChange?.(); }
 }
 
@@ -141,10 +150,10 @@ export function openTeamEditor(team, onChange) {
   const playersBox = h('div');
   function renderPlayers() {
     const rows = draft.players.map((p, i) => {
-      const inp = h('input', { class: 'input', style: 'border:0;background:transparent;padding:10px 0;font-size:15px', value: p.name, placeholder: `Jugador ${i + 1}`, maxlength: '20', autocomplete: 'off', 'aria-label': `Jugador ${i + 1}` });
+      const inp = h('input', { class: 'input', style: 'border:0;background:transparent;padding:12px 0', value: p.name, placeholder: `Jugador ${i + 1}`, maxlength: '20', autocomplete: 'off', 'aria-label': `Jugador ${i + 1}` });
       inp.addEventListener('input', () => { p.name = inp.value; });
       const del = draft.players.length > MIN_PLAYERS
-        ? h('button', { class: 'icon-btn ghost', style: 'width:34px;height:34px;color:#b5b5b5', 'aria-label': 'Quitar jugador', onClick: () => { draft.players.splice(i, 1); renderPlayers(); } }, icon('trash'))
+        ? h('button', { class: 'icon-btn ghost', style: 'width:44px;height:44px;color:#b5b5b5', 'aria-label': 'Quitar jugador', onClick: () => { draft.players.splice(i, 1); renderPlayers(); } }, icon('trash'))
         : null;
       return h('div', { class: 'rw', style: 'padding:0' }, inp, del);
     });

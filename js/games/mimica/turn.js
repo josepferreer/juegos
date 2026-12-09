@@ -256,7 +256,7 @@ export function playScreen(el, { T, hand }) {
 
   put(el,
     h('div', { class: 'topbar' },
-      h('span', { style: 'width:40px' }),
+      h('span', { style: 'width:44px' }),
       clock,
       h('button', { class: 'icon-btn', 'aria-label': 'Pausa', onClick: () => pause() }, icon('pause'))),
     progress, zone, buttons,

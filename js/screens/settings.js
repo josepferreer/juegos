@@ -63,13 +63,12 @@ export function openMyWords(onChange) {
 
   function render() {
     count.textContent = state.myWords.length === 1 ? '1 palabra' : `${state.myWords.length} palabras`;
-    list.replaceChildren(state.myWords.length
-      ? h('div', { class: 'grp' }, state.myWords.map((x, i) => h('div', { class: 'rw' },
+    // replaceChildren(null) pintaría el texto «null»: con la lista vacía no se pasa nada.
+    list.replaceChildren(...(state.myWords.length ? [h('div', { class: 'grp' }, state.myWords.map((x, i) => h('div', { class: 'rw' },
         h('span', { style: 'min-width:0;overflow-wrap:anywhere' }, x.w),
         h('span', { class: 'end' },
           h('span', { class: 'lvl' + (x.h ? ' h' : '') }, x.h ? '2 pts' : '1 pt'),
-          h('button', { class: 'icon-btn ghost', style: 'width:34px;height:34px;color:#b5b5b5', 'aria-label': `Borrar ${x.w}`, onClick: () => removeWord(i) }, icon('trash'))))))
-      : null);
+          h('button', { class: 'icon-btn ghost', style: 'width:44px;height:44px;color:#b5b5b5', 'aria-label': `Borrar ${x.w}`, onClick: () => removeWord(i) }, icon('trash'))))))] : []));
   }
   function removeWord(i) {
     const [x] = state.myWords.splice(i, 1);
