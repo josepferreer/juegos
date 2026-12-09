@@ -2,7 +2,9 @@
 //  - PeerJS (real): conexión directa entre navegadores; el servidor público solo hace de «presentador».
 //  - Local (pruebas): pestañas del mismo navegador a través de BroadcastChannel, con retardos,
 //    pérdidas y cortes simulados desde window.__net. Se activa con ?net=local en la URL.
-const PEER_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+// PeerJS 1.5.4 guardado en el repo (js/vendor): la sala no depende de que responda un CDN.
+// Ruta relativa a este archivo para que funcione también en la subcarpeta de GitHub Pages.
+const PEER_SRC = new URL('../vendor/peerjs.min.js', import.meta.url).href;
 const PREFIX = 'jaleo-sala-';
 
 export const usingLocalNet = () => new URLSearchParams(location.search).get('net') === 'local';

@@ -2,7 +2,8 @@
 import { h, icon, put } from '../ui/dom.js';
 import { toast } from '../ui/overlay.js';
 
-const QR_SRC = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+// qrcode-generator 1.4.4 guardado en el repo (js/vendor), relativo a este archivo.
+const QR_SRC = new URL('../vendor/qrcode.js', import.meta.url).href;
 export const inviteLink = code => `${location.origin}${location.pathname}#sala-${code}`;
 
 export const topbar = (left, right) => h('div', { class: 'topbar' }, left || h('span'), right || h('span'));
