@@ -24,10 +24,9 @@ export function clearGame() { state.game = null; saveGame(); }
 
 export const poolSize = temas => buildBank(temas).size;
 
-/** Saca la siguiente palabra (sin repetir entre partidas si así está en Ajustes) y la empieza. */
-export function nextWord() {
-  const g = state.game;
-  const bank = [...buildBank(g.config.temas).values()];
+/** Saca una palabra de estos temas, sin repetir entre partidas si así está en Ajustes, y la apunta como usada. */
+export function pickEntry(temas) {
+  const bank = [...buildBank(temas).values()];
   const norm = w => w.toLowerCase();
   let pool = settings.noRepeat ? bank.filter(e => !state.used.has(norm(e.w))) : bank;
   // Agotadas las de estos temas: vuelven a valer todas.
@@ -35,7 +34,12 @@ export function nextWord() {
   const entry = pool[Math.floor(Math.random() * pool.length)];
   state.used.add(norm(entry.w));
   save('impostor:used', [...state.used]);
-  startRound(g, entry);
+  return entry;
+}
+
+/** Empieza la siguiente palabra de la partida de este móvil. */
+export function nextWord() {
+  startRound(state.game, pickEntry(state.game.config.temas));
   saveGame();
 }
 

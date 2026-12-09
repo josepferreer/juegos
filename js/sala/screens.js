@@ -8,14 +8,16 @@ import { confetti } from '../ui/confetti.js';
 import { Client, startHost } from './client.js';
 import { startTurnScreens } from '../games/mimica/turn.js';
 import { historyScreen } from '../games/mimica/results.js';
+import { impRoute, IMP_SCREENS } from '../games/impostor/sala.js';
+import { topbar, meta, iconBtn, fab, teamCard, rebuildOn, share, inviteQR, inviteLink } from './ui.js';
+
+export { inviteLink };
 
 const INK = '#170b07';
-const QR_SRC = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
 
 const roundMeta = s => !s.round ? `Sala ${s.code}`
   : s.round.extraNo > 0 ? `Ronda extra${s.round.extraNo > 1 ? ' ' + s.round.extraNo : ''}`
     : `Ronda ${Math.min(s.round.roundNo, s.round.rounds)} · ${s.round.rounds}`;
-export const inviteLink = code => `${location.origin}${location.pathname}#sala-${code}`;
 
 // ---------- Enrutado ----------
 export function bindClient(client, home) {
@@ -25,7 +27,7 @@ export function bindClient(client, home) {
     if (k === 'actor-turn') { key = k; update = null; return; }
     if (k === key && update) { update(client.snap); return; }
     key = k; update = null;
-    const screen = SCREENS[k] || SCREENS.connecting;
+    const screen = SCREENS[k] || IMP_SCREENS[k] || SCREENS.connecting;
     go(el => {
       const r = screen(el, client);
       if (r?.update) { update = r.update; return r.cleanup; }
@@ -43,6 +45,7 @@ function routeKey(c) {
   if (c.inTurn) return 'actor-turn';
   if (!c.online && !c.isHost) return 'host-wait';
   if (!s) return 'connecting';
+  if (s.kind === 'impostor') return impRoute(c);
   const mine = c.myTeam() === s.actor?.teamId;
   switch (s.phase) {
     case 'lobby': return c.isHost ? 'lobby-host' : 'lobby-guest';
@@ -83,19 +86,6 @@ function startActorTurn(client, msg) {
   startTurnScreens(T);
 }
 
-// ---------- Piezas comunes ----------
-const topbar = (left, right) => h('div', { class: 'topbar' }, left || h('span'), right || h('span'));
-const meta = text => h('span', { class: 'screen-meta' }, text);
-const iconBtn = (name, label, onClick) => h('button', { class: 'icon-btn', 'aria-label': label, onClick }, icon(name));
-const fab = (label, onClick) => h('div', { class: 'fab-wrap' }, onClick ? h('button', { class: 'fab text', onClick }, label) : h('div', { class: 'fab info text' }, label));
-const teamCard = (t, kids, extra = {}) => h('div', { class: 'team-card', style: { background: t.color, color: INK, ...extra } }, kids);
-
-function rebuildOn(el, build) {
-  const draw = () => { el.replaceChildren(); el.classList.remove('has-fab'); put(el, build()); };
-  draw();
-  return { update: draw };
-}
-
 // ---------- Unirse ----------
 export function joinScreen(el, { code = '', home }) {
   const codeIn = h('input', { class: 'code-input d', id: 'join-code', value: code, maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Código de la sala', placeholder: '····' });
@@ -129,25 +119,9 @@ export function joinScreen(el, { code = '', home }) {
 }
 
 // ---------- Sala: anfitrión ----------
-let qrLoading = null;
-function loadQR() {
-  if (window.qrcode) return Promise.resolve(window.qrcode);
-  qrLoading ??= new Promise((res, rej) => { const s = document.createElement('script'); s.src = QR_SRC; s.onload = () => res(window.qrcode); s.onerror = () => { qrLoading = null; rej(); }; document.head.append(s); });
-  return qrLoading;
-}
-
-async function share(code) {
-  const url = inviteLink(code);
-  try {
-    if (navigator.share) { await navigator.share({ title: 'Jaleo', text: `Únete a mi sala de Jaleo: ${code}`, url }); return; }
-  } catch (e) { if (e?.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch { toast(url); }
-}
-
 function lobbyHost(el, c) {
   const host = c.host;
-  const qr = h('div', { class: 'qr', 'aria-label': 'Código QR de la sala' });
-  loadQR().then(qrcode => { const q = qrcode(0, 'M'); q.addData(inviteLink(c.snap.code)); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }); }).catch(() => qr.remove());
+  const qr = inviteQR(c.snap.code);
 
   async function moveMenu(p) {
     const v = await openAlert({
@@ -376,8 +350,9 @@ const SCREENS = {
 };
 
 // ---------- Entrar como anfitrión ----------
-export async function createRoom(name, home) {
-  const client = await startHost({ name });
+/** kind: el juego de la sala, 'mimica' o 'impostor'. */
+export async function createRoom(name, home, kind = 'mimica') {
+  const client = await startHost({ name, kind });
   bindClient(client, home);
   client.render();
   return client;

@@ -7,6 +7,9 @@ import { state, saveSetup, poolSize, nextWord } from './state.js';
 import { TEMAS } from './words.js';
 import { newGame, newPlayer, impostorCount, MIN_PLAYERS, MAX_PLAYERS, MIN_FOR_TWO, WORDS_OPTIONS } from './engine.js';
 import { startWord } from './screens.js';
+import { load, save } from '../../core/store.js';
+import { createRoom } from '../../sala/screens.js';
+import { home } from '../../screens/home.js';
 
 export const TEMA_ICON = {
   animales: 'paw', comida: 'cutlery', casa: 'home', objetos: 'umbrella', lugares: 'pin', transporte: 'car',
@@ -17,9 +20,10 @@ export const TEMA_ICON = {
 const HINTS = [['none', 'Ninguna'], ['tema', 'Tema'], ['rel', 'Relacionada']];
 
 const temasSummary = () => state.config.temas.length === TEMAS.length ? 'Todos los temas' : `${state.config.temas.length} de ${TEMAS.length} temas`;
-function moreSummary() {
+function moreSummary(sala = false) {
   const c = state.config;
-  const imp = impostorCount(c, state.players.length);
+  // En sala aún no se sabe cuánta gente entrará: se enseña lo elegido.
+  const imp = sala ? c.impostors : impostorCount(c, state.players.length);
   return `${imp} ${imp === 1 ? 'impostor' : 'impostores'} · ${c.laps} ${c.laps === 1 ? 'vuelta' : 'vueltas'}`;
 }
 
@@ -28,6 +32,8 @@ export function openNewGame() {
   const c = state.config;
   const playersBox = h('div');
   let more;
+  let mode = load('impostor:mode', 'single');
+  const nameIn = h('input', { class: 'input', id: 'imp-host-name', value: load('sala:name', ''), maxlength: '20', placeholder: 'Tu nombre', autocomplete: 'given-name', style: 'border:0;background:transparent;padding:12px 0;text-align:right;width:60%;margin-left:auto' });
 
   function renderPlayers() {
     const rows = state.players.map((p, i) => {
@@ -46,27 +52,42 @@ export function openNewGame() {
       } }, h('span', { class: 'link' }, icon('plus'), 'Añadir jugador')));
     }
     playersBox.replaceChildren(field(`Jugadores · ${state.players.length}`, h('div', { class: 'grp' }, rows)));
-    if (more) more.querySelector('.v').textContent = moreSummary();
+    if (more) more.querySelector('.v').textContent = moreSummary(mode === 'sala');
   }
   renderPlayers();
 
   const body = () => {
-    more = navRow('Más opciones', moreSummary(), () => openMoreOptions(refresh));
+    more = navRow('Más opciones', moreSummary(mode === 'sala'), () => openMoreOptions(refresh));
     return h('div', { class: 'form' },
-      playersBox,
+      seg([['single', 'Un móvil'], ['sala', 'Sala']], mode, v => { mode = v; save('impostor:mode', v); refresh(); }, true),
+      // En sala cada uno entra desde su móvil: aquí solo hace falta el nombre de quien la crea.
+      mode === 'sala' ? h('div', { class: 'grp' }, h('div', { class: 'rw' }, h('span', null, 'Tu nombre'), nameIn)) : playersBox,
       field('Pista del impostor', seg(HINTS, c.hint, v => { c.hint = v; saveSetup(); }, true)),
       field('Palabras por partida', seg(WORDS_OPTIONS.map(n => [n, String(n)]), c.words, v => { c.words = v; saveSetup(); }, true)),
       h('div', { class: 'grp' }, more),
     );
   };
-  const api = openSheet({ title: 'Nueva partida', body: body(), primary: { label: 'Empezar', onClick: () => start() } });
-  function refresh() { const top = api.body.scrollTop; api.setBody(body()); api.body.scrollTop = top; }
+  const label = () => (mode === 'sala' ? 'Crear sala' : 'Empezar');
+  const api = openSheet({ title: 'Nueva partida', body: body(), primary: { label: label(), onClick: () => start() } });
+  function refresh() { const top = api.body.scrollTop; api.setBody(body()); api.body.scrollTop = top; api.setPrimary(label()); }
 
+  let creating = false;
   async function start() {
+    if (poolSize(c.temas) < c.words) { toast('Activa más temas: hay muy pocas palabras'); return; }
+    if (mode === 'sala') {
+      const name = nameIn.value.trim();
+      if (!name) { toast('Escribe tu nombre'); nameIn.focus(); return; }
+      if (creating) return;
+      creating = true; api.setPrimary('Creando sala…', false);
+      save('sala:name', name); saveSetup();
+      try { await createRoom(name, home, 'impostor'); api.close(); }
+      catch { toast('No se ha podido crear la sala. Revisa la conexión.'); api.setPrimary('Crear sala', true); }
+      creating = false;
+      return;
+    }
     state.players.forEach(p => { p.name = p.name.trim(); });
     const names = state.players.map(p => p.name.toLowerCase()).filter(Boolean);
     if (new Set(names).size !== names.length) { toast('Hay dos jugadores con el mismo nombre'); return; }
-    if (poolSize(c.temas) < c.words) { toast('Activa más temas: hay muy pocas palabras'); return; }
     if (state.game && state.game.status !== 'done') {
       const ok = await openAlert({
         tone: 'danger', icon: 'door', title: '¿Empezar una partida nueva?',

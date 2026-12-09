@@ -7,6 +7,8 @@ import {
 import { state as mimica, saveUsed } from '../games/mimica/state.js';
 import { load, save, remove, settings } from '../core/store.js';
 import { hostRoom, sessionKey } from '../net/transport.js';
+import { state as impostor } from '../games/impostor/state.js';
+import { impStart, impHandle, impOnHello, impOnOffline, impSnapshot } from '../games/impostor/room.js';
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from({ length: 4 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
@@ -23,8 +25,17 @@ export class Host {
     this.closed = false;
   }
 
-  static create({ deviceId, name }) {
+  /** kind: 'mimica' (equipos y turnos) o 'impostor' (cada uno con su móvil, sin equipos). */
+  static create({ deviceId, name, kind = 'mimica' }) {
+    if (kind === 'impostor') {
+      return new Host({
+        kind, code: newCode(), hostId: deviceId,
+        players: [{ id: deviceId, name, teamId: null }], teams: [],
+        config: { ...impostor.config, temas: [...impostor.config.temas] }, game: null, phase: 'lobby', live: null,
+      });
+    }
     return new Host({
+      kind,
       code: newCode(), hostId: deviceId,
       players: [{ id: deviceId, name, teamId: null }],
       teams: mimica.teams.map(({ id, name: n, color }) => ({ id, name: n, color })),
@@ -38,8 +49,8 @@ export class Host {
   }
 
   persist() {
-    const { code, hostId, players, teams, config, game, phase } = this;
-    save(sessionKey('sala:host'), { code, hostId, players, teams, config, game, phase });
+    const { kind, code, hostId, players, teams, config, game, phase } = this;
+    save(sessionKey('sala:host'), { kind, code, hostId, players, teams, config, game, phase });
   }
 
   // ---------- Red ----------
@@ -89,7 +100,7 @@ export class Host {
 
   close() {
     this.closed = true;
-    this.sendAll({ t: 'closed' });
+    this.sendAll({ t: 'closed' }, this.hostId); // el propio anfitrión ya sabe que la cierra
     clearInterval(this.hb);
     setTimeout(() => { try { this.server?.close(); } catch { /* nada */ } }, 300);
     remove(sessionKey('sala:host'));
@@ -113,9 +124,11 @@ export class Host {
   // ---------- Jugadores ----------
   online(id) { return id === this.hostId || this.conns.has(id); }
   player(id) { return this.players.find(p => p.id === id); }
-  actorId() { const s = this.game?.status === 'playing' ? currentSlot(this.game) : null; return s?.playerId || null; }
+  get isImpostor() { return this.kind === 'impostor'; }
+  actorId() { if (this.isImpostor) return null; const s = this.game?.status === 'playing' ? currentSlot(this.game) : null; return s?.playerId || null; }
   isActor(id) { return !!id && this.actorId() === id; }
   teamOf(id) {
+    if (this.isImpostor) return null;
     if (!this.game) return this.player(id)?.teamId || null;
     return this.game.teams.find(t => t.players.some(p => p.id === id))?.id || null;
   }
@@ -129,6 +142,7 @@ export class Host {
       this.players.push(p);
     } else if (name && !this.game) p.name = name.slice(0, 20);
     this.sendTo(deviceId, { t: 'welcome' });
+    if (this.isImpostor) { impOnHello(this, deviceId); this.changed(); return; }
     if (this.live) this.live.offline = false;
     // Quien actuaba vuelve sin su turno en marcha (recargó la app): el turno se repite y recupera sus fichas.
     if (fresh && this.isActor(deviceId) && TURN_PHASES.includes(this.phase)) this.resetTurn();
@@ -136,6 +150,7 @@ export class Host {
   }
 
   onOffline(id) {
+    if (this.isImpostor) { impOnOffline(this); this.changed(); return; }
     if (this.isActor(id) && TURN_PHASES.includes(this.phase) && this.phase !== 'review') {
       this.live = { ...(this.live || {}), offline: true, paused: true };
     }
@@ -144,6 +159,7 @@ export class Host {
 
   // ---------- Acciones ----------
   handle(id, m) {
+    if (this.isImpostor) { impHandle(this, id, m); return; }
     switch (m.t) {
       case 'pong': return;
       case 'team':
@@ -202,6 +218,7 @@ export class Host {
 
   /** Devuelve un texto de error o null si la partida ha empezado. */
   startGame() {
+    if (this.isImpostor) return impStart(this);
     if (this.players.some(p => !p.teamId)) return 'Falta gente por elegir equipo';
     const teams = this.teams
       .map(t => ({ ...t, players: this.players.filter(p => p.teamId === t.id).map(p => ({ id: p.id, name: p.name })) }))
@@ -266,6 +283,7 @@ export class Host {
 
   // ---------- Estado público ----------
   snapshot() {
+    if (this.isImpostor) return impSnapshot(this);
     const g = this.game;
     const teams = (g ? g.teams : this.teams).map(t => ({ id: t.id, name: t.name, color: t.color, tokens: t.tokens ?? TOKENS_PER_TEAM }));
     const cur = g && g.status === 'playing' ? currentSlot(g) : null;

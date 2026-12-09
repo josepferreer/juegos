@@ -25,6 +25,7 @@ export class Client {
     this.host = host;
     this.isHost = !!host;
     this.snap = null;
+    this.role = null;            // Impostor: el papel de este móvil en la palabra actual
     this.online = false;
     this.inTurn = false;         // este móvil está jugando su turno (sus pantallas mandan)
     this.annulHandler = null;
@@ -105,6 +106,7 @@ export class Client {
         return;
       }
       case 'hand': this.onHand?.(m); return;
+      case 'role': this.role = m; this.render(); return;
       case 'annul': this.annulHandler?.(m.by); return;
       case 'fx':
         if (m.fx === 'ok') { sfx.ok(); vibrate(20); } else if (m.fx === 'pass') sfx.pass(); else if (m.fx === 'time') { sfx.buzz(); vibrate([150, 60, 150]); }
@@ -152,8 +154,8 @@ export function savedSession() {
   return null;
 }
 
-export async function startHost({ name, restore = false }) {
-  const host = restore ? Host.restore() : Host.create({ deviceId: deviceId(), name });
+export async function startHost({ name, restore = false, kind = 'mimica' }) {
+  const host = restore ? Host.restore() : Host.create({ deviceId: deviceId(), name, kind });
   await host.open();
   const client = new Client({ code: host.code, name: host.player(host.hostId)?.name || name, host });
   await client.connect();
