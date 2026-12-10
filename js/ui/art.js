@@ -45,6 +45,17 @@ export const ART = {
   <ellipse cx="100" cy="128" rx="17" ry="21" fill="#E8AE2A"/>
   <path d="M56 160q22-22 44-6q22-16 44 6q-22 12-44 2q-22 10-44-2z" fill="#C48E10"/>
 </svg>`,
+  ladrillo: `<svg viewBox="0 0 200 200" aria-hidden="true">
+  <rect x="30" y="150" width="150" height="10" rx="5" fill="#4F8BE8"/>
+  <rect x="42" y="92" width="44" height="58" rx="6" fill="#A9CBFF"/>
+  <path d="M38 96l26-24 26 24z" fill="#4F8BE8"/>
+  <rect x="55" y="118" width="18" height="32" rx="3" fill="#4F8BE8"/>
+  <rect x="98" y="46" width="62" height="104" rx="8" fill="#3F78D6"/>
+  <g fill="#A9CBFF"><rect x="108" y="58" width="14" height="14" rx="3"/><rect x="136" y="58" width="14" height="14" rx="3"/>
+  <rect x="108" y="82" width="14" height="14" rx="3"/><rect x="136" y="82" width="14" height="14" rx="3"/>
+  <rect x="108" y="106" width="14" height="14" rx="3"/><rect x="136" y="106" width="14" height="14" rx="3"/></g>
+  <rect x="120" y="128" width="18" height="22" rx="3" fill="#A9CBFF"/>
+</svg>`,
   beber: `<svg viewBox="0 0 220 200" aria-hidden="true">
   <g transform="rotate(-14 70 120)">
     <path d="M98 96h12a16 16 0 0 1 0 44h-12" stroke="#7EE0D6" stroke-width="12" fill="none"/>

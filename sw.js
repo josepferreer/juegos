@@ -1,6 +1,6 @@
 // Service worker: la app funciona sin conexión una vez abierta.
 // Sube VERSION en cada despliegue para que los móviles cojan los archivos nuevos.
-const VERSION = 'v16';
+const VERSION = 'v17';
 const CACHE = `jaleo-${VERSION}`;
 const FONTS = 'jaleo-fonts';
 const CORE = [
@@ -14,6 +14,7 @@ const CORE = [
   './js/ui/art.js', './js/ui/form.js', './js/ui/fit.js',
   './js/games/impostor/engine.js', './js/games/impostor/words.js', './js/games/impostor/state.js',
   './js/games/impostor/setup.js', './js/games/impostor/screens.js', './js/games/impostor/room.js', './js/games/impostor/sala.js', './js/games/impostor/history.js',
+  './js/games/ladrillo/board.js', './js/games/ladrillo/engine.js', './js/games/ladrillo/state.js', './js/games/ladrillo/setup.js', './js/games/ladrillo/screens.js',
   './js/sala/ui.js', './js/vendor/peerjs.min.js', './js/vendor/qrcode.js',
   './js/net/transport.js', './js/sala/host.js', './js/sala/client.js', './js/sala/screens.js',
 ];
