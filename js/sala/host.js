@@ -266,6 +266,15 @@ export class Host {
     this.changed();
   }
 
+  /** Quien tenía el turno se ha ido (o se le apagó el móvil): el turno cuenta como hecho, sin puntos. */
+  skipTurn() {
+    const a = this.actorId();
+    if (!a || this.online(a)) return;
+    if (!['intro', 'score', ...TURN_PHASES].includes(this.phase)) return;
+    if (TURN_PHASES.includes(this.phase)) this.resetTurn();
+    this.finishTurn([]);
+  }
+
   extraRound() { startExtraRound(this.game); this.phase = 'intro'; this.changed(); }
   keepTie() { acceptTie(this.game); this.phase = 'done'; this.changed(); }
   rematch() {

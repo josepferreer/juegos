@@ -20,7 +20,7 @@ const LEVELS = [['easy', 'Fácil'], ['mix', 'Mix'], ['hard', 'Difícil']];
 const activeCats = () => state.config.cats.filter(id => id !== 'mis' || state.myWords.length).length;
 const totalCats = () => CATEGORIES.length + (state.myWords.length ? 1 : 0);
 
-/** Resumen corto de «Más opciones» para que quepa en una línea: dificultad y categorías. */
+/** Resumen corto de «Opciones» para que quepa en una línea: dificultad y categorías. */
 function moreSummary() {
   const n = activeCats();
   return `${LEVELS.find(([v]) => v === state.config.level)?.[1] || 'Mix'} · ${n} ${n === 1 ? 'categoría' : 'categorías'}`;
@@ -49,7 +49,7 @@ export function openNewGame() {
     field('Cartas por turno', seg([[4, '4'], [6, '6'], [8, '8'], [0, 'Sin límite']], c.cards, v => { c.cards = v; saveSetup(); }, true)),
     h('div', { class: 'grp' },
       h('div', { class: 'rw' }, h('span', null, 'Rondas'), stepper(c.rounds, MIN_ROUNDS, MAX_ROUNDS, v => { c.rounds = v; saveSetup(); })),
-      navRow('Más opciones', moreSummary(), () => openMoreOptions(refresh))),
+      navRow('Opciones', moreSummary(), () => openMoreOptions(refresh))),
   );
   const api = openSheet({
     title: 'Nueva partida', body: body(),
@@ -87,7 +87,7 @@ export function openNewGame() {
   }
 }
 
-// ---------- Más opciones ----------
+// ---------- Opciones ----------
 export function openMoreOptions(onChange) {
   const c = state.config;
   const body = () => h('div', { class: 'form' },
@@ -95,7 +95,7 @@ export function openMoreOptions(onChange) {
     field('Pases por turno', seg([[0, 'Sin límite'], [1, '1'], [2, '2'], [3, '3']], c.passLimit, v => { c.passLimit = v; saveSetup(); onChange?.(); }, true)),
     h('div', { class: 'grp' }, navRow('Categorías', activeCats() === totalCats() ? 'Todas' : `${activeCats()} de ${totalCats()}`, () => openCategories(refresh))),
   );
-  const api = openSheet({ title: 'Más opciones', back: true, body: body(), primary: { label: 'Listo', onClick: a => a.close() } });
+  const api = openSheet({ title: 'Opciones', back: true, body: body(), primary: { label: 'Listo', onClick: a => a.close() } });
   function refresh() { api.setBody(body()); onChange?.(); }
 }
 

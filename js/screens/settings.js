@@ -26,10 +26,10 @@ export function openSettings() {
       switchRow('Vibración', 'vibration'),
       switchRow('Botones además del gesto', 'buttons')),
     h('div', { class: 'grp' },
-      h('div', { class: 'rw tap', onClick: () => openMyWords(() => api.setBody(body())) },
+      h('div', { class: 'rw tap', role: 'button', tabindex: '0', onClick: () => openMyWords(() => api.setBody(body())) },
         h('span', null, 'Mis palabras'), h('span', { class: 'end' }, String(state.myWords.length), icon('chev-right'))),
       switchRow('No repetir entre partidas', 'noRepeat'),
-      h('div', { class: 'rw tap', onClick: resetUsed }, h('span', { class: 'danger' }, 'Reiniciar palabras usadas'),
+      h('div', { class: 'rw tap', role: 'button', tabindex: '0', onClick: resetUsed }, h('span', { class: 'danger' }, 'Reiniciar palabras usadas'),
         h('span', { class: 'end' }, String(usedCount())))),
   ];
   const api = openSheet({ title: 'Ajustes', body: body() });

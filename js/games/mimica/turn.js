@@ -78,7 +78,7 @@ export function turnIntro(el) {
     h('div', { class: 'topbar' },
       h('span', { class: 'screen-meta' }, shortRound(g)),
       h('button', { class: 'icon-btn', 'aria-label': 'Menú de la partida', onClick: () => gameMenu() }, icon('dots'))),
-    h('div', { class: 'team-card', style: { background: team.color, color: INK, flex: '1' } },
+    h('div', { class: 'team-card', style: { background: team.color, color: INK, flex: '1 0 auto' } },
       h('div', { class: 'd fit', style: 'font-size:clamp(52px,16vw,72px)' }, team.name),
       h('div', { style: 'font-size:20px;font-weight:600;margin-top:8px' }, name)),
     h('div', { class: 'fab-wrap' },
@@ -455,6 +455,7 @@ export function reviewScreen(el, { T, cards, reason }) {
       no.addEventListener('click', () => { c.ok = false; sfx.tap(); render(); });
       return h('div', { class: 'row-card' },
         h('div', { style: `flex:1;min-width:0;font-weight:600;font-size:15px;${c.ok ? '' : 'color:#8a8a8a'}` }, c.w),
+        c.h ? h('span', { class: 'hard-dot on', 'aria-label': 'Difícil, vale 2' }) : null,
         h('div', { class: 'yn' }, yes, no));
     }));
   }

@@ -9,7 +9,7 @@ import { Client, startHost } from './client.js';
 import { startTurnScreens } from '../games/mimica/turn.js';
 import { historyScreen } from '../games/mimica/results.js';
 import { impRoute, IMP_SCREENS } from '../games/impostor/sala.js';
-import { topbar, meta, iconBtn, fab, teamCard, rebuildOn, share, inviteQR, inviteLink } from './ui.js';
+import { topbar, meta, iconBtn, fab, teamCard, rebuildOn, share, inviteQR, inviteLink, setRoom } from './ui.js';
 
 export { inviteLink };
 
@@ -22,6 +22,7 @@ const roundMeta = s => !s.round ? `Sala ${s.code}`
 // ---------- Enrutado ----------
 export function bindClient(client, home) {
   let key = null, update = null;
+  setRoom(client);
   client.render = () => {
     const k = routeKey(client);
     if (k === 'actor-turn') { key = k; update = null; return; }
@@ -36,8 +37,8 @@ export function bindClient(client, home) {
   };
   client.reroute = () => { key = null; client.render(); };
   client.onHand = msg => startActorTurn(client, msg);
-  client.onExit = () => { key = null; go(home); };
-  client.goHome = () => { key = null; go(home); };
+  client.onExit = () => { key = null; setRoom(null); go(home); };
+  client.goHome = () => { key = null; setRoom(null); go(home); };
 }
 
 function routeKey(c) {
@@ -171,6 +172,9 @@ function lobbyGuest(el, c) {
           h('div', { class: 'd', style: 'font-size:24px' }, t.name),
           h('div', { style: 'font-size:15px;font-weight:600;margin-top:4px;min-height:20px' }, s.players.filter(p => p.teamId === t.id).map(p => p.name).join(' · ')),
         ], { minHeight: '0', padding: '16px 18px', cursor: 'pointer', opacity: mine && mine !== t.id ? '.5' : '1', boxShadow: mine === t.id ? '0 0 0 3px #000, 0 0 0 5px #fff' : 'none' });
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-pressed', String(mine === t.id));
+        card.tabIndex = 0;
         card.addEventListener('click', () => { c.send({ t: 'team', teamId: t.id }); sfx.tap(); vibrate(10); });
         return card;
       }),
@@ -186,11 +190,24 @@ function introActor(el, c) {
   let sent = false;
   put(el,
     topbar(meta(roundMeta(s))),
-    teamCard(t, h('div', { class: 'd', style: 'font-size:clamp(48px,15vw,66px)' }, 'Te toca,', h('br'), c.me()?.name || ''), { flex: '1' }),
+    teamCard(t, h('div', { class: 'd fit', style: 'font-size:clamp(48px,15vw,66px)' }, 'Te toca,', h('br'), c.me()?.name || ''), { flex: '1 0 auto' }),
     fab('Empezar', () => { if (sent) return; sent = true; unlockAudio(); sfx.pop(); c.send({ t: 'start' }); }),
   );
   el.classList.add('has-fab', 'stagger');
 }
+
+// El anfitrión puede saltar el turno de quien ya no está conectado (se fue de la sala o se le apagó el móvil).
+const actorGone = c => { const s = c.snap; return !!s.actor && s.players.some(p => p.id === s.actor.playerId && !p.online); };
+async function skipTurn(c) {
+  const name = c.snap.actor?.name || 'Jugador';
+  const ok = await openAlert({ tone: 'warn', icon: 'door', title: `¿Saltar el turno de ${name}?`, body: `No hay conexión con ${name}. Su equipo no suma en este turno.`,
+    buttons: [{ label: 'Saltar turno', value: true, kind: 'primary' }, { label: 'Cancelar', value: false, kind: 'ghost' }] });
+  if (ok) c.host.skipTurn();
+}
+const skipBtn = c => c.isHost && actorGone(c) ? h('button', { class: 'text-btn', onClick: () => skipTurn(c) }, `Saltar el turno de ${c.snap.actor.name}`) : null;
+
+/** Igual, para las pantallas que se actualizan con el reloj: se muestra u oculta sola. */
+const liveSkip = c => { if (!c.isHost) return null; const b = h('button', { class: 'text-btn', onClick: () => skipTurn(c) }, 'Saltar el turno'); b.hidden = true; return b; };
 
 function waitTurn(el, c) {
   return rebuildOn(el, () => {
@@ -198,7 +215,8 @@ function waitTurn(el, c) {
     if (!t) return [topbar(meta(roundMeta(s)))];
     return [
       topbar(meta(roundMeta(s))),
-      teamCard(t, [h('div', { class: 'd', style: 'font-size:clamp(46px,14vw,62px)' }, t.name), h('div', { style: 'font-size:20px;font-weight:600;margin-top:8px' }, s.actor.name)], { flex: '1' }),
+      teamCard(t, [h('div', { class: 'd fit', style: 'font-size:clamp(46px,14vw,62px)' }, t.name), h('div', { style: 'font-size:20px;font-weight:600;margin-top:8px' }, s.actor.name)], { flex: '1 0 auto' }),
+      skipBtn(c),
     ];
   });
 }
@@ -220,13 +238,16 @@ function teamView(el, c) {
   const secs = h('div', { class: 'd', style: 'font-size:min(34vw,150px);line-height:1' });
   const bars = h('div', { class: 'progress-bars on-color' });
   const note = h('div', { style: 'font-size:16px;font-weight:600;min-height:22px' });
+  const skip = liveSkip(c);
   put(el,
     topbar(meta(`${s.actor.name} actúa`)),
     teamCard(t, [note, secs, bars], { flex: '1', alignItems: 'center', justifyContent: 'center', gap: '18px', textAlign: 'center' }),
+    skip,
   );
   const clock = liveClock(c, (rem, l) => {
     secs.textContent = String(Math.ceil(rem / 1000));
     note.textContent = pausedText(c.snap);
+    if (skip) skip.hidden = !actorGone(c);
     bars.replaceChildren(...(l?.progress || []).map(p => h('i', { class: p })));
   });
   return { update: snap => clock.set(snap.live), cleanup: clock.stop };
@@ -234,24 +255,27 @@ function teamView(el, c) {
 
 function rivalView(el, c) {
   const s = c.snap, t = c.team(s.actor.teamId);
-  const time = h('span', { class: 'd', style: 'font-size:26px' });
-  const word = h('div', { class: 'd', style: 'font-size:clamp(40px,12vw,58px);text-align:center' });
+  const time = h('span', { class: 'd tnum', style: 'font-size:26px;flex:none;white-space:nowrap' });
+  const word = h('div', { class: 'd fit', style: 'font-size:clamp(40px,12vw,58px);text-align:center' });
   const note = h('div', { class: 'muted', style: 'min-height:20px;text-align:center' });
   let cool = 0;
   const annul = h('button', { class: 'btn-red', onClick: () => {
     if (Date.now() < cool || !c.snap.live?.word) return;
     cool = Date.now() + 2500; c.send({ t: 'annul' }); vibrate(30); sfx.nope();
   } }, 'Ha hablado');
+  const skip = liveSkip(c);
   put(el,
     topbar(meta(`${t.name} · ${s.actor.name}`), time),
     h('div', { class: 'card', style: 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border-radius:28px' }, note, word),
     annul,
+    skip,
   );
   const clock = liveClock(c, (rem, l) => {
     const sec = Math.ceil(rem / 1000);
     time.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     word.textContent = l?.paused || l?.offline ? '· · ·' : (l?.word || '');
     note.textContent = pausedText(c.snap);
+    if (skip) skip.hidden = !actorGone(c);
   });
   return { update: snap => clock.set(snap.live), cleanup: clock.stop };
 }
@@ -259,7 +283,7 @@ function rivalView(el, c) {
 function reviewWait(el, c) {
   const s = c.snap, t = c.team(s.actor.teamId);
   put(el, topbar(meta(roundMeta(s))),
-    teamCard(t, h('div', { class: 'd', style: 'font-size:clamp(40px,12vw,54px)' }, `${s.actor.name}`, h('br'), 'está revisando'), { flex: '1' }));
+    teamCard(t, h('div', { class: 'd fit', style: 'font-size:clamp(40px,12vw,54px)' }, `${s.actor.name}`, h('br'), 'está revisando'), { flex: '1 0 auto' }));
 }
 
 // ---------- Marcador y final ----------
@@ -279,7 +303,8 @@ function score(el, c) {
     else if (s.actor) action = fab(`Turno de ${s.actor.name}`);
     return [
       topbar(meta(top), historyBtn(c)),
-      s.ranking.map(rk => { const t = c.team(rk.teamId); return h('div', { class: 'team-card row', style: { background: t.color, color: INK } }, h('span', { class: 'd', style: 'font-size:28px;min-width:0' }, t.name), h('span', { class: 'd tnum', style: 'font-size:44px' }, String(rk.points))); }),
+      s.ranking.map(rk => { const t = c.team(rk.teamId); return h('div', { class: 'team-card row', style: { background: t.color, color: INK } }, h('span', { class: 'd fit', style: 'font-size:28px;min-width:0;flex:1' }, t.name), h('span', { class: 'd tnum', style: 'font-size:44px' }, String(rk.points))); }),
+      s.phase !== 'tie' ? skipBtn(c) : null,
       action,
     ];
   });
@@ -309,8 +334,8 @@ function done(el, c) {
     if (!winners.length) return [topbar(h('span'), historyBtn(c))];
     const pts = Object.fromEntries(s.ranking.map(r => [r.teamId, r.points]));
     const hero = winners.length > 1
-      ? h('div', { class: 'team-card', style: { background: 'var(--card)', flex: '1' } }, h('div', { class: 'd', style: 'font-size:clamp(40px,12vw,54px)' }, winners.map(t => t.name).join(' y ')), h('div', { class: 'd', style: 'font-size:26px;margin-top:6px' }, `Empate · ${pts[winners[0].id]}`))
-      : teamCard(winners[0], [h('div', { style: 'font-size:16px;font-weight:600;opacity:.7;margin-bottom:4px' }, 'Ganan'), h('div', { class: 'd', style: 'font-size:clamp(52px,16vw,72px)' }, winners[0].name), h('div', { class: 'd', style: 'font-size:28px;margin-top:6px' }, String(pts[winners[0].id]))], { flex: '1' });
+      ? h('div', { class: 'team-card', style: { background: 'var(--card)', flex: '1 0 auto' } }, h('div', { class: 'd fit', style: 'font-size:clamp(40px,12vw,54px)' }, winners.map(t => t.name).join(' y ')), h('div', { class: 'd', style: 'font-size:26px;margin-top:6px' }, `Empate · ${pts[winners[0].id]}`))
+      : teamCard(winners[0], [h('div', { style: 'font-size:16px;font-weight:600;opacity:.7;margin-bottom:4px' }, 'Ganan'), h('div', { class: 'd fit', style: 'font-size:clamp(52px,16vw,72px)' }, winners[0].name), h('div', { class: 'd', style: 'font-size:28px;margin-top:6px' }, String(pts[winners[0].id]))], { flex: '1 0 auto' });
     return [
       topbar(h('span'), historyBtn(c)),
       hero,
@@ -335,7 +360,7 @@ function connecting(el) {
 function hostWait(el, c) {
   put(el,
     h('div', { class: 'center-msg' },
-      h('div', { class: 'd', style: 'font-size:40px' }, 'Esperando', h('br'), `a ${c.snap?.hostName || 'la sala'}`),
+      h('div', { class: 'd fit', style: 'font-size:40px' }, 'Esperando', h('br'), `a ${c.snap?.hostName || 'la sala'}`),
       h('div', { class: 'dots' }, h('i'), h('i'), h('i'))),
     h('button', { class: 'btn-c', onClick: () => { c.leave(); c.goHome(); } }, 'Salir'),
   );

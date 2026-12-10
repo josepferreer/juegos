@@ -43,7 +43,7 @@ export function scoreboard(el, opts = {}) {
     const num = h('span', { class: 'd tnum', style: 'font-size:44px' }, '0');
     requestAnimationFrame(() => countUp(num, r.points));
     return h('div', { class: 'team-card row', style: { background: r.team.color, color: INK } },
-      h('span', { class: 'd', style: 'font-size:28px;min-width:0' }, r.team.name), num);
+      h('span', { class: 'd fit', style: 'font-size:28px;min-width:0;flex:1' }, r.team.name), num);
   });
 
   let fabLabel = 'Ver ganador';
@@ -89,10 +89,10 @@ export function winnerScreen(el) {
   const others = ranking(g).filter(r => !res.winners.includes(r.team.id));
 
   const hero = isTie
-    ? h('div', { class: 'team-card', style: { background: 'var(--card)', flex: '1' } },
+    ? h('div', { class: 'team-card', style: { background: 'var(--card)', flex: '1 0 auto' } },
       h('div', { class: 'd fit', style: 'font-size:clamp(40px,12vw,54px)' }, winners.map(t => t.name).join(' y ')),
       h('div', { class: 'd', style: 'font-size:26px;margin-top:6px' }, `Empate · ${tot[winners[0].id]}`))
-    : h('div', { class: 'team-card', style: { background: winners[0].color, color: INK, flex: '1' } },
+    : h('div', { class: 'team-card', style: { background: winners[0].color, color: INK, flex: '1 0 auto' } },
       h('div', { style: 'font-size:16px;font-weight:600;opacity:.7;margin-bottom:4px' }, 'Ganan'),
       h('div', { class: 'd fit', style: 'font-size:clamp(52px,16vw,72px)' }, winners[0].name),
       h('div', { class: 'd', style: 'font-size:28px;margin-top:6px' }, String(tot[winners[0].id])));
@@ -152,11 +152,12 @@ export function historyScreen(el, { back, ctx = singleCtx }) {
 
   function turnRow(t) {
     const team = getTeam(g, t.teamId);
-    return h('div', { class: 'row-card', role: 'button', tabindex: '0', style: 'flex-direction:column;align-items:stretch;gap:7px;cursor:pointer', onClick: () => openCorrection(t, render, ctx) },
+    const skipped = !t.cards.length; // turno saltado en la sala: no hay nada que corregir
+    return h('div', { class: 'row-card', role: skipped ? null : 'button', tabindex: skipped ? null : '0', style: `flex-direction:column;align-items:stretch;gap:7px;${skipped ? '' : 'cursor:pointer'}`, onClick: skipped ? null : () => openCorrection(t, render, ctx) },
       h('div', { style: 'display:flex;align-items:center;gap:8px' }, dot(team.color), h('b', null, playerLabel(g, t.teamId, t.playerId)),
         t.edits ? h('span', { class: 'edited' }, icon('pencil')) : null,
         h('span', { class: 'd', style: 'margin-left:auto;font-size:20px' }, `+${turnPoints(t)}`)),
-      h('div', { class: 'word-line' }, t.cards.map((c, i) => [i ? h('span', { class: 'sep' }, ' · ') : null,
+      skipped ? h('div', { class: 'muted', style: 'font-size:15px' }, 'Turno saltado') : h('div', { class: 'word-line' }, t.cards.map((c, i) => [i ? h('span', { class: 'sep' }, ' · ') : null,
         h('span', { class: c.ok === true ? 'ok' : c.ok === false ? 'x' : 'n' }, c.w)])));
   }
 
@@ -193,6 +194,7 @@ export function openCorrection(turn, onSaved, ctx = singleCtx) {
         no.addEventListener('click', () => { c.ok = turn.cards[i].ok === null ? null : false; sfx.tap(); refresh(); });
         return h('div', { class: 'rw' + (diff ? ' changed' : ''), style: diff ? 'background:#fffbef;margin:0 -14px;padding:4px 14px' : null },
           h('div', { style: `min-width:0;flex:1;font-weight:600;${c.ok ? '' : 'color:#aaa;text-decoration:line-through'}` }, c.w),
+          c.h ? h('span', { class: 'hard-dot on', 'aria-label': 'Difícil, vale 2' }) : null,
           h('div', { class: 'yn' }, yes, no));
       })),
       h('div', { class: 'data' },

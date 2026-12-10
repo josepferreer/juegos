@@ -172,7 +172,7 @@ export function resultScreen(el) {
     let text;
     if (!r.caught) text = `+${POINTS.escape} para ${impNames}`;
     else if (r.guessed) text = `Ha acertado la palabra: +${POINTS.guess} para ${impNames}`;
-    else text = `+${POINTS.catch} para ${names(g, civilians.map(p => p.id))}`;
+    else text = `+${POINTS.catch} para ${civilians.length > 3 ? (two ? 'todos menos los impostores' : 'todos los demás') : names(g, civilians.map(p => p.id))}`;
     return h('div', { class: 'imp-points' }, text);
   };
 
@@ -186,26 +186,29 @@ export function resultScreen(el) {
         h('button', { class: 'btn-c', onClick: () => { answerGuess(g, true); saveGame(); sfx.pop(); renderFoot(); } }, 'Sí, la ha acertado')));
       return;
     }
-    foot.replaceChildren(pointsLine(),
-      h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', onClick: () => {
-        sfx.pop(); finishRound(g); saveGame(); go(g.status === 'done' ? winnerScreen : scoreboard);
-      } }, last ? 'Ver ganador' : 'Ver marcador')));
+    foot.replaceChildren(pointsLine());
+    // El botón va suelto en la pantalla: dentro de «foot» (que se anima con transform) dejaría de
+    // ir fijo abajo y su degradado taparía la línea de puntos.
+    el.append(h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', onClick: () => {
+      sfx.pop(); finishRound(g); saveGame(); go(g.status === 'done' ? winnerScreen : scoreboard);
+    } }, last ? 'Ver ganador' : 'Ver marcador')));
     el.classList.add('has-fab');
   };
-  renderFoot();
 
   el.classList.add('stagger');
   put(el,
     h('div', { class: 'topbar' }, h('span', { class: 'screen-meta' }, wordMeta(g)), menuBtn()),
     h('div', { class: 'imp-center' },
       h('div', { class: 'muted', style: 'font-size:17px' }, sub),
-      h('div', { class: 'd', style: { fontSize: 'clamp(46px,14vw,64px)', color: BAD } }, headline),
+      h('div', { class: 'd fit', style: { fontSize: 'clamp(46px,14vw,64px)', color: BAD } }, headline),
+      two && r.caught ? h('div', { class: 'muted', style: 'font-size:17px' }, `El otro era ${getPlayer(g, r.impostors.find(id => id !== r.accused)).name}`) : null,
       h('div', { class: 'imp-hint' },
         h('div', { class: 'muted', style: 'font-size:15px' }, 'La palabra era'),
         h('div', { class: 'd fit', style: 'font-size:clamp(34px,10vw,44px)' }, r.word),
         r.hint ? h('div', { class: 'muted', style: 'font-size:15px' }, `${g.config.hint === 'tema' ? 'Tema' : 'Pista del impostor'}: ${r.hint}`) : null)),
     foot,
   );
+  renderFoot();
   r.caught ? sfx.ok() : sfx.tie();
 }
 
@@ -235,7 +238,7 @@ export function winnerScreen(el) {
   el.classList.add('stagger');
   put(el,
     h('div', { class: 'topbar' }, h('span', { class: 'screen-meta' }, 'Final'), historyBtn(winnerScreen)),
-    h('div', { class: 'team-card', style: { background: 'var(--accent)', color: 'var(--accent-ink)', flex: '1' } },
+    h('div', { class: 'team-card', style: { background: 'var(--accent)', color: 'var(--accent-ink)', flex: '1 0 auto' } },
       h('div', { style: 'font-size:17px;font-weight:600;opacity:.7;margin-bottom:4px' }, win.length > 1 ? 'Empate' : 'Gana'),
       h('div', { class: 'd fit', style: 'font-size:clamp(48px,15vw,68px)' }, win.map(p => p.name).join(' y ')),
       h('div', { class: 'd', style: 'font-size:28px;margin-top:6px' }, `${win[0].points} ${win[0].points === 1 ? 'punto' : 'puntos'}`)),

@@ -57,7 +57,7 @@ export function openNewGame() {
   renderPlayers();
 
   const body = () => {
-    more = navRow('Más opciones', moreSummary(mode === 'sala'), () => openMoreOptions(refresh));
+    more = navRow('Opciones', moreSummary(mode === 'sala'), () => openMoreOptions(refresh));
     return h('div', { class: 'form' },
       seg([['single', 'Un móvil'], ['sala', 'Sala']], mode, v => { mode = v; save('impostor:mode', v); refresh(); }, true),
       // En sala cada uno entra desde su móvil: aquí solo hace falta el nombre de quien la crea.
@@ -104,7 +104,7 @@ export function openNewGame() {
   }
 }
 
-// ---------- Más opciones ----------
+// ---------- Opciones ----------
 function openMoreOptions(onChange) {
   const c = state.config;
   const body = () => h('div', { class: 'form' },
@@ -115,7 +115,7 @@ function openMoreOptions(onChange) {
     field('Vueltas de pistas', seg([[1, '1'], [2, '2'], [3, '3']], c.laps, v => { c.laps = v; saveSetup(); onChange?.(); }, true)),
     h('div', { class: 'grp' }, navRow('Temas', temasSummary(), () => openTemas(refresh))),
   );
-  const api = openSheet({ title: 'Más opciones', back: true, body: body(), primary: { label: 'Listo', onClick: a => a.close() } });
+  const api = openSheet({ title: 'Opciones', back: true, body: body(), primary: { label: 'Listo', onClick: a => a.close() } });
   function refresh() { api.setBody(body()); onChange?.(); }
 }
 

@@ -4,7 +4,7 @@ import { h, icon } from '../../ui/dom.js';
 import { openAlert, toast } from '../../ui/overlay.js';
 import { sfx, unlockAudio, vibrate } from '../../core/sound.js';
 import { confetti } from '../../ui/confetti.js';
-import { topbar, meta, iconBtn, fab, rebuildOn, share, inviteQR } from '../../sala/ui.js';
+import { topbar, meta, iconBtn, fab, rebuildOn, share, inviteQR, leaveRoom } from '../../sala/ui.js';
 import { impActions } from './room.js';
 import { go } from '../../core/router.js';
 import { historyScreen } from './history.js';
@@ -48,14 +48,6 @@ function peekRole(c) {
 }
 const peekBtn = c => h('button', { class: 'text-btn', style: 'padding:0 4px', onClick: () => peekRole(c) }, 'Ver mi papel');
 
-async function leaveRoom(c) {
-  const ok = await openAlert(c.isHost
-    ? { title: '¿Cerrar la sala?', body: 'La partida terminará en todos los móviles.', buttons: [{ label: 'Cerrar sala', value: true, kind: 'danger' }, { label: 'Cancelar', value: false, kind: 'ghost' }] }
-    : { title: '¿Salir de la sala?', buttons: [{ label: 'Salir', value: true, kind: 'danger' }, { label: 'Cancelar', value: false, kind: 'ghost' }] });
-  if (!ok) return;
-  if (c.isHost) c.host.close();
-  c.leave(); c.goHome();
-}
 
 const playerRow = (c, p, extra) => h('div', { class: 'row-card' + (p.online ? '' : ' off') },
   h('span', { style: 'font-size:17px' }, p.name, p.id === c.id ? h('span', { class: 'muted' }, ' · tú') : null),
@@ -200,7 +192,7 @@ function resultScreen(el, c) {
         : h('div', { class: 'muted', style: 'text-align:center;font-size:17px' }, `Última oportunidad: que diga la palabra. Decide ${s.hostName}.`);
     } else {
       const civ = s.players.filter(p => p.inGame && !res.impostors.includes(p.id)).map(p => p.name);
-      const text = !res.caught ? `+2 para ${impNames}` : res.guessed ? `Ha acertado la palabra: +1 para ${impNames}` : `+1 para ${join(civ)}`;
+      const text = !res.caught ? `+2 para ${impNames}` : res.guessed ? `Ha acertado la palabra: +1 para ${impNames}` : `+1 para ${civ.length > 3 ? (two ? 'todos menos los impostores' : 'todos los demás') : join(civ)}`;
       const last = s.wordNo >= s.words;
       foot = [h('div', { class: 'imp-points' }, text),
         c.isHost ? fab(last ? 'Ver ganador' : 'Ver marcador', () => { sfx.pop(); act(c, 'toScore'); }) : fab(`Avanza ${s.hostName}`)];
@@ -210,7 +202,8 @@ function resultScreen(el, c) {
       topbar(meta(wordMeta(s)), h('span')),
       h('div', { class: 'imp-center' },
         h('div', { class: 'muted', style: 'font-size:17px' }, sub),
-        h('div', { class: 'd', style: { fontSize: 'clamp(46px,14vw,64px)', color: BAD } }, headline),
+        h('div', { class: 'd fit', style: { fontSize: 'clamp(46px,14vw,64px)', color: BAD } }, headline),
+        two && res.caught ? h('div', { class: 'muted', style: 'font-size:17px' }, `El otro era ${nameOf(s, res.impostors.find(id => id !== res.accused))}`) : null,
         h('div', { class: 'imp-hint' },
           h('div', { class: 'muted', style: 'font-size:15px' }, 'La palabra era'),
           h('div', { class: 'd fit', style: 'font-size:clamp(34px,10vw,44px)' }, res.word),
@@ -248,7 +241,7 @@ function doneScreen(el, c) {
     if (!win.length) return [topbar()];
     return [
       topbar(meta('Final'), historyBtn(c)),
-      h('div', { class: 'team-card', style: { background: 'var(--accent)', color: 'var(--accent-ink)', flex: '1' } },
+      h('div', { class: 'team-card', style: { background: 'var(--accent)', color: 'var(--accent-ink)', flex: '1 0 auto' } },
         h('div', { style: 'font-size:17px;font-weight:600;opacity:.7;margin-bottom:4px' }, win.length > 1 ? 'Empate' : 'Gana'),
         h('div', { class: 'd fit', style: 'font-size:clamp(48px,15vw,68px)' }, win.map(p => p.name).join(' y ')),
         h('div', { class: 'd', style: 'font-size:28px;margin-top:6px' }, `${win[0].points} ${win[0].points === 1 ? 'punto' : 'puntos'}`)),

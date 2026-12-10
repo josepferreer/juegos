@@ -481,7 +481,7 @@ export function winnerScreen(el) {
   put(el,
     h('div', { class: 'topbar' }, h('span', { class: 'screen-meta' }, 'Final'),
       h('button', { class: 'icon-btn', 'aria-label': 'Historial', onClick: () => go(historyScreen, { back: () => go(winnerScreen) }) }, icon('history'))),
-    h('div', { class: 'team-card', style: { background: '#6EA8FF', color: '#071a38', flex: '1' } },
+    h('div', { class: 'team-card', style: { background: '#6EA8FF', color: '#071a38', flex: '1 0 auto' } },
       h('div', { style: 'font-size:17px;font-weight:600;opacity:.7;margin-bottom:4px' }, win.length > 1 ? 'Empate' : 'Gana'),
       h('div', { class: 'd fit', style: 'font-size:clamp(48px,15vw,68px)' }, win.map(p => p.name).join(' y ')),
       h('div', { class: 'd', style: 'font-size:28px;margin-top:6px' }, `${fmt(worth(g, win[0].id))} de patrimonio`)),

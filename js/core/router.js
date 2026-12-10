@@ -7,6 +7,8 @@ let current = null;
 export function go(build, ...args) {
   const app = document.getElementById('app');
   const prev = current;
+  // El confeti es de la pantalla que se va: no debe seguir cayendo sobre la siguiente.
+  document.querySelectorAll('canvas.confetti').forEach(c => c.remove());
   if (prev) {
     try { prev.cleanup?.(); } catch (e) { console.error(e); }
     prev.el.classList.add('out');
