@@ -3,6 +3,7 @@ import { go } from './core/router.js';
 import { unlockAudio } from './core/sound.js';
 import { home } from './screens/home.js';
 import { joinScreen } from './sala/screens.js';
+import { startFitting } from './ui/fit.js';
 
 // Enlace de invitación: …/#sala-KQ7M abre directamente «Unirse» con el código puesto.
 const invite = location.hash.match(/^#sala-([A-Za-z0-9]{4})$/);
@@ -12,6 +13,9 @@ if (invite) {
 } else {
   go(home);
 }
+
+// Titulares con palabras largas: se encogen antes que partir una palabra.
+startFitting();
 
 // Los navegadores móviles solo dejan sonar el audio tras un primer toque.
 window.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });

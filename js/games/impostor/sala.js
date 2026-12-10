@@ -6,6 +6,13 @@ import { sfx, unlockAudio, vibrate } from '../../core/sound.js';
 import { confetti } from '../../ui/confetti.js';
 import { topbar, meta, iconBtn, fab, rebuildOn, share, inviteQR } from '../../sala/ui.js';
 import { impActions } from './room.js';
+import { go } from '../../core/router.js';
+import { historyScreen } from './history.js';
+
+// Historial para todos los móviles de la sala; al volver, la sala vuelve a su pantalla.
+const historyBtn = c => iconBtn('history', 'Historial', () => go(historyScreen, {
+  log: c.snap.log || [], nameOf: id => c.snap.players.find(p => p.id === id)?.name || 'Jugador', back: () => c.reroute(),
+}));
 
 const BAD = 'var(--bad-dark)';
 const nameOf = (s, id) => s.players.find(p => p.id === id)?.name || '?';
@@ -105,11 +112,11 @@ function revealScreen(el, c) {
           h('div', { class: 'd', style: { fontSize: 'clamp(44px,13vw,60px)', color: BAD } }, 'Eres el impostor'),
           role.hint ? h('div', { class: 'imp-hint' },
             h('div', { class: 'muted', style: 'font-size:15px' }, role.hintKind === 'tema' ? 'El tema es' : 'Tu pista'),
-            h('div', { class: 'd', style: 'font-size:clamp(34px,10vw,44px)' }, role.hint)) : null,
+            h('div', { class: 'd fit', style: 'font-size:clamp(34px,10vw,44px)' }, role.hint)) : null,
           h('div', { class: 'muted', style: 'font-size:15px' }, 'No sabes la palabra. Disimula.'))
         : h('div', { class: 'imp-center' },
           h('div', { class: 'muted', style: 'font-size:17px' }, 'Tu palabra'),
-          h('div', { class: 'd', style: 'font-size:clamp(52px,16vw,76px)' }, role.word));
+          h('div', { class: 'd fit', style: 'font-size:clamp(52px,16vw,76px)' }, role.word));
 
     let action;
     if (!shown) action = fab('Ver mi papel', () => { shown = true; sfx.pop(); r.update(); });
@@ -206,7 +213,7 @@ function resultScreen(el, c) {
         h('div', { class: 'd', style: { fontSize: 'clamp(46px,14vw,64px)', color: BAD } }, headline),
         h('div', { class: 'imp-hint' },
           h('div', { class: 'muted', style: 'font-size:15px' }, 'La palabra era'),
-          h('div', { class: 'd', style: 'font-size:clamp(34px,10vw,44px)' }, res.word),
+          h('div', { class: 'd fit', style: 'font-size:clamp(34px,10vw,44px)' }, res.word),
           res.hint ? h('div', { class: 'muted', style: 'font-size:15px' }, `${s.config.hint === 'tema' ? 'Tema' : 'Pista del impostor'}: ${res.hint}`) : null),
         votes ? h('div', { class: 'muted', style: 'font-size:15px' }, `Votos: ${votes}`) : null),
       foot,
@@ -221,7 +228,7 @@ function scoreScreen(el, c) {
     const s = c.snap;
     const top = Math.max(...s.ranking.map(p => p.points));
     return [
-      topbar(meta(`Marcador · ${s.wordNo} de ${s.words}`), h('span')),
+      topbar(meta(`Marcador · ${s.wordNo} de ${s.words}`), historyBtn(c)),
       h('div', { class: 'stack', style: 'gap:8px' }, s.ranking.map(p => h('div', { class: 'row-card' + (p.points === top && top > 0 ? ' on' : '') },
         h('span', { style: 'font-size:17px' }, p.name, p.id === c.id ? h('span', { class: 'muted' }, ' · tú') : null),
         h('span', { class: 'end d tnum', style: 'font-size:30px' }, String(p.points))))),
@@ -240,10 +247,10 @@ function doneScreen(el, c) {
     const win = s.ranking.filter(p => s.winners?.includes(p.id));
     if (!win.length) return [topbar()];
     return [
-      topbar(meta('Final')),
+      topbar(meta('Final'), historyBtn(c)),
       h('div', { class: 'team-card', style: { background: 'var(--accent)', color: 'var(--accent-ink)', flex: '1' } },
         h('div', { style: 'font-size:17px;font-weight:600;opacity:.7;margin-bottom:4px' }, win.length > 1 ? 'Empate' : 'Gana'),
-        h('div', { class: 'd', style: 'font-size:clamp(48px,15vw,68px)' }, win.map(p => p.name).join(' y ')),
+        h('div', { class: 'd fit', style: 'font-size:clamp(48px,15vw,68px)' }, win.map(p => p.name).join(' y ')),
         h('div', { class: 'd', style: 'font-size:28px;margin-top:6px' }, `${win[0].points} ${win[0].points === 1 ? 'punto' : 'puntos'}`)),
       s.ranking.filter(p => !s.winners.includes(p.id)).map(p => h('div', { class: 'muted', style: 'display:flex;justify-content:space-between;padding:0 6px;font-size:17px' }, h('span', null, p.name), h('span', { class: 'tnum' }, String(p.points)))),
       h('div', { class: 'stack' },

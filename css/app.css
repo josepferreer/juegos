@@ -61,6 +61,8 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 
 /* ---------- Tipografía ---------- */
 .d { font-family: var(--font-d); font-weight: 400; text-transform: uppercase; line-height: 1.08; padding-top: .06em; letter-spacing: .005em; text-wrap: balance; overflow-wrap: anywhere; }
+/* Con «fit» (js/ui/fit.js) la palabra no se parte: se encoge la letra hasta que cabe. */
+.d.fit { overflow-wrap: normal; word-break: normal; max-width: 100%; }
 .muted { color: var(--muted); }
 .accent { color: var(--accent); }
 .label { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }

@@ -12,7 +12,18 @@ export const POINTS = { escape: 2, guess: 1, catch: 1 };
 
 export const defaultConfig = () => ({ hint: 'rel', words: 5, impostors: 1, laps: 2, temas: TEMAS.map(t => t.id) });
 
-export const newPlayer = () => ({ id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: '' });
+// El contador evita ids repetidos al crear varios jugadores en el mismo milisegundo.
+let seq = 0;
+export const newPlayer = () => ({ id: 'p' + Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 6), name: '' });
+/** Repara listas guardadas con versiones anteriores, en las que dos jugadores podían compartir id. */
+export function uniqueIds(players) {
+  const seen = new Set();
+  return players.map(p => {
+    if (!p?.id || seen.has(p.id)) p = { ...p, id: newPlayer().id };
+    seen.add(p.id);
+    return p;
+  });
+}
 export const defaultPlayers = () => Array.from({ length: 4 }, newPlayer);
 export const playerName = (p, i) => p.name?.trim() || `Jugador ${i + 1}`;
 
@@ -86,7 +97,8 @@ export function answerGuess(g, guessed) {
 /** Cierra la palabra y la apunta. Devuelve 'done' si era la última. */
 export function finishRound(g) {
   const r = g.round;
-  g.log.push({ word: r.word, impostors: r.impostors, accused: r.accused, caught: r.caught, guessed: r.guessed });
+  // El historial guarda también la pista y el tema; las partidas anteriores no los tienen (undefined).
+  g.log.push({ word: r.word, tema: r.tema, hint: r.hint, impostors: r.impostors, accused: r.accused, caught: r.caught, guessed: r.guessed });
   g.round = null;
   if (g.wordNo >= g.config.words) { g.status = 'done'; return 'done'; }
   return 'next';

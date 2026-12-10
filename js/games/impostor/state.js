@@ -1,7 +1,7 @@
 // Estado del Impostor en el móvil: configuración, jugadores, partida en curso y palabras ya salidas.
 // Todo con prefijo «impostor:», separado de la mímica: cada juego lleva su banco y su historial.
 import { load, save, remove, settings } from '../../core/store.js';
-import { defaultConfig, defaultPlayers, startRound } from './engine.js';
+import { defaultConfig, defaultPlayers, startRound, uniqueIds } from './engine.js';
 import { TEMAS, buildBank } from './words.js';
 
 const cfg = Object.assign(defaultConfig(), load('impostor:config', {}));
@@ -10,7 +10,7 @@ if (!cfg.temas.length) cfg.temas = defaultConfig().temas;
 
 export const state = {
   config: cfg,
-  players: load('impostor:players', null) || defaultPlayers(),
+  players: uniqueIds(load('impostor:players', null) || defaultPlayers()),
   game: load('impostor:game', null),
   used: new Set(load('impostor:used', [])),
 };

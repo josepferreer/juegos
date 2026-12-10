@@ -79,7 +79,7 @@ export function turnIntro(el) {
       h('span', { class: 'screen-meta' }, shortRound(g)),
       h('button', { class: 'icon-btn', 'aria-label': 'Menú de la partida', onClick: () => gameMenu() }, icon('dots'))),
     h('div', { class: 'team-card', style: { background: team.color, color: INK, flex: '1' } },
-      h('div', { class: 'd', style: 'font-size:clamp(52px,16vw,72px)' }, team.name),
+      h('div', { class: 'd fit', style: 'font-size:clamp(52px,16vw,72px)' }, team.name),
       h('div', { style: 'font-size:20px;font-weight:600;margin-top:8px' }, name)),
     h('div', { class: 'fab-wrap' },
       h('button', { class: 'fab text', onClick: () => { unlockAudio(); sfx.pop(); startTurnScreens(singleAdapter()); } }, 'Empezar')),
@@ -286,7 +286,7 @@ export function playScreen(el, { T, hand }) {
     if (!current) { finish('hand'); return; }
     sendLive();
     const card = h('div', { class: 'word-card', role: 'group', 'aria-label': `Palabra: ${current.w}` },
-      h('span', { class: 'd w' }, current.w));
+      h('span', { class: 'd w fit' }, current.w));
     zone.append(card);
     if (!reducedMotion()) card.animate([{ transform: 'scale(.93) translateY(16px)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
     bindDrag(card);

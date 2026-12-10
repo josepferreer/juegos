@@ -10,6 +10,7 @@ import {
   getPlayer, isImpostor, markSeen, nextLap, reveal, answerGuess, finishRound, ranking, winners, newGame, POINTS,
 } from './engine.js';
 import { home } from '../../screens/home.js';
+import { historyScreen } from './history.js';
 
 const BAD = 'var(--bad-dark)';
 const wordMeta = g => `Palabra ${g.wordNo} de ${g.config.words}`;
@@ -29,6 +30,11 @@ function route() {
   if (!g.round) return go(scoreboard);
   ({ reveal: () => go(passScreen), clues: () => go(cluesScreen), vote: () => go(voteScreen), result: () => go(resultScreen) })[g.round.phase]();
 }
+
+const historyBtn = back => h('button', { class: 'icon-btn', 'aria-label': 'Historial', onClick: () => {
+  const g = state.game;
+  go(historyScreen, { log: g.log, nameOf: id => getPlayer(g, id)?.name || 'Jugador', back: () => go(back) });
+} }, icon('history'));
 
 const menuBtn = () => h('button', { class: 'icon-btn', 'aria-label': 'Menú de la partida', onClick: () => gameMenu() }, icon('dots'));
 
@@ -63,7 +69,7 @@ export function passScreen(el) {
     h('div', { class: 'imp-center' },
       h('span', { class: 'imp-ic accent' }, icon('phone')),
       h('div', { class: 'muted', style: 'font-size:17px' }, 'Pásale el móvil a'),
-      h('div', { class: 'd', style: 'font-size:clamp(52px,16vw,72px)' }, p.name),
+      h('div', { class: 'd fit', style: 'font-size:clamp(52px,16vw,72px)' }, p.name),
       h('div', { class: 'muted', style: 'font-size:15px' }, 'Que nadie más mire la pantalla')),
     r.seen ? h('div', { class: 'muted', style: 'text-align:center;font-size:15px' }, `${r.seen} de ${g.players.length} ya lo han visto`) : null,
     h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', onClick: () => { sfx.pop(); go(roleScreen); } }, 'Ver mi papel')),
@@ -80,7 +86,7 @@ export function roleScreen(el) {
   el.classList.add('has-fab');
   const hintBox = r.hint ? h('div', { class: 'imp-hint' },
     h('div', { class: 'muted', style: 'font-size:15px' }, g.config.hint === 'tema' ? 'El tema es' : 'Tu pista'),
-    h('div', { class: 'd', style: 'font-size:clamp(34px,10vw,44px)' }, r.hint)) : null;
+    h('div', { class: 'd fit', style: 'font-size:clamp(34px,10vw,44px)' }, r.hint)) : null;
   put(el,
     h('div', { class: 'topbar' }, h('span', { class: 'title-pill' }, p.name), h('span')),
     imp
@@ -91,7 +97,7 @@ export function roleScreen(el) {
         h('div', { class: 'muted', style: 'font-size:15px' }, 'No sabes la palabra. Disimula.'))
       : h('div', { class: 'imp-center' },
         h('div', { class: 'muted', style: 'font-size:17px' }, 'Tu palabra'),
-        h('div', { class: 'd', style: 'font-size:clamp(52px,16vw,76px)' }, r.word)),
+        h('div', { class: 'd fit', style: 'font-size:clamp(52px,16vw,76px)' }, r.word)),
     h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', onClick: () => {
       sfx.tap();
       const done = markSeen(g); saveGame();
@@ -196,7 +202,7 @@ export function resultScreen(el) {
       h('div', { class: 'd', style: { fontSize: 'clamp(46px,14vw,64px)', color: BAD } }, headline),
       h('div', { class: 'imp-hint' },
         h('div', { class: 'muted', style: 'font-size:15px' }, 'La palabra era'),
-        h('div', { class: 'd', style: 'font-size:clamp(34px,10vw,44px)' }, r.word),
+        h('div', { class: 'd fit', style: 'font-size:clamp(34px,10vw,44px)' }, r.word),
         r.hint ? h('div', { class: 'muted', style: 'font-size:15px' }, `${g.config.hint === 'tema' ? 'Tema' : 'Pista del impostor'}: ${r.hint}`) : null)),
     foot,
   );
@@ -210,7 +216,8 @@ export function scoreboard(el) {
   el.classList.add('has-fab', 'stagger');
   const top = Math.max(...g.players.map(p => p.points));
   put(el,
-    h('div', { class: 'topbar' }, h('span', { class: 'screen-meta' }, `Marcador · ${g.wordNo} de ${g.config.words}`), menuBtn()),
+    h('div', { class: 'topbar' }, h('span', { class: 'screen-meta' }, `Marcador · ${g.wordNo} de ${g.config.words}`),
+      h('div', { style: 'display:flex;gap:8px' }, historyBtn(scoreboard), menuBtn())),
     h('div', { class: 'stack', style: 'gap:8px' }, ranking(g).map(p => h('div', { class: 'row-card' + (p.points === top && top > 0 ? ' on' : '') },
       h('span', { style: 'font-size:17px' }, p.name),
       h('span', { class: 'end d tnum', style: 'font-size:30px' }, String(p.points))))),
@@ -227,10 +234,10 @@ export function winnerScreen(el) {
   const others = ranking(g).filter(p => !win.includes(p));
   el.classList.add('stagger');
   put(el,
-    h('div', { class: 'topbar' }, h('span', { class: 'screen-meta' }, 'Final'), h('span')),
+    h('div', { class: 'topbar' }, h('span', { class: 'screen-meta' }, 'Final'), historyBtn(winnerScreen)),
     h('div', { class: 'team-card', style: { background: 'var(--accent)', color: 'var(--accent-ink)', flex: '1' } },
       h('div', { style: 'font-size:17px;font-weight:600;opacity:.7;margin-bottom:4px' }, win.length > 1 ? 'Empate' : 'Gana'),
-      h('div', { class: 'd', style: 'font-size:clamp(48px,15vw,68px)' }, win.map(p => p.name).join(' y ')),
+      h('div', { class: 'd fit', style: 'font-size:clamp(48px,15vw,68px)' }, win.map(p => p.name).join(' y ')),
       h('div', { class: 'd', style: 'font-size:28px;margin-top:6px' }, `${win[0].points} ${win[0].points === 1 ? 'punto' : 'puntos'}`)),
     others.map(p => h('div', { class: 'muted', style: 'display:flex;justify-content:space-between;padding:0 6px;font-size:17px' }, h('span', null, p.name), h('span', { class: 'tnum' }, String(p.points)))),
     h('div', { class: 'stack' },

@@ -124,5 +124,7 @@ export function impSnapshot(host) {
     } : null,
     ranking: g ? ranking(g).map(p => ({ id: p.id, name: p.name, points: p.points })) : [],
     winners: g?.status === 'done' ? winners(g).map(p => p.id) : null,
+    // Solo palabras ya terminadas: la que está en juego no entra en el log hasta cerrarse.
+    log: g ? g.log : [],
   };
 }

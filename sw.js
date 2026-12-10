@@ -1,6 +1,6 @@
 // Service worker: la app funciona sin conexión una vez abierta.
 // Sube VERSION en cada despliegue para que los móviles cojan los archivos nuevos.
-const VERSION = 'v14';
+const VERSION = 'v16';
 const CACHE = `jaleo-${VERSION}`;
 const FONTS = 'jaleo-fonts';
 const CORE = [
@@ -11,9 +11,9 @@ const CORE = [
   './js/games/mimica/engine.js', './js/games/mimica/words.js', './js/games/mimica/state.js',
   './js/games/mimica/flow.js', './js/games/mimica/setup.js', './js/games/mimica/turn.js', './js/games/mimica/results.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/icon-maskable-512.png',
-  './js/ui/art.js', './js/ui/form.js',
+  './js/ui/art.js', './js/ui/form.js', './js/ui/fit.js',
   './js/games/impostor/engine.js', './js/games/impostor/words.js', './js/games/impostor/state.js',
-  './js/games/impostor/setup.js', './js/games/impostor/screens.js', './js/games/impostor/room.js', './js/games/impostor/sala.js',
+  './js/games/impostor/setup.js', './js/games/impostor/screens.js', './js/games/impostor/room.js', './js/games/impostor/sala.js', './js/games/impostor/history.js',
   './js/sala/ui.js', './js/vendor/peerjs.min.js', './js/vendor/qrcode.js',
   './js/net/transport.js', './js/sala/host.js', './js/sala/client.js', './js/sala/screens.js',
 ];
