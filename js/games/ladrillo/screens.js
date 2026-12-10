@@ -43,14 +43,17 @@ function boardGrid(g, { onTap, tokenAt = null, center }) {
     const o = ownerOf(g, i), hs = housesOf(g, i);
     const here = g.players.filter(p => !p.out && (tokenAt?.[p.id] ?? p.pos) === i);
     const cell = h('button', {
-      class: `ld-cell side-${side}` + (isCorner(q) ? ' corner' : ''), style: { gridColumn: col + 1, gridRow: row + 1 },
+      class: `ld-cell side-${side}` + (isCorner(q) ? ' corner' : '') + (o && !here.length && q.t !== 'calle' ? ' owned' : ''), style: { gridColumn: col + 1, gridRow: row + 1 },
       'aria-label': `${q.n}${o ? ', de ' + getPlayer(g, o).name : ''}`, onClick: () => onTap(i),
     },
       q.t === 'calle' ? h('span', { class: 'strip', style: { background: BARRIOS[q.g].color } }) : h('span', { class: 'sq-ic' }, icon(sqIcon(q))),
       hs ? h('span', { class: 'hs' }, hs === HOTEL ? h('i', { class: 'hotel' }) : Array.from({ length: hs }, () => h('i'))) : null,
       o && !here.length ? h('span', { class: 'own' }, lab[o]) : null,
-      here.length ? h('span', { class: 'tks' }, here.slice(0, 2).map(p => h('span', { class: 'tk' + (p === cur && g.status === 'playing' ? ' cur' : '') }, lab[p.id])),
-        here.length > 2 ? h('span', { class: 'tk more' }, '+' + (here.length - 2)) : null) : null);
+      here.length ? h('span', { class: 'tks' }, (() => {
+        const main = here.includes(cur) ? cur : here[0];
+        return [h('span', { class: 'tk' + (main === cur && g.status === 'playing' ? ' cur' : '') }, lab[main.id]),
+          here.length > 1 ? h('span', { class: 'tk-more' }, '+' + (here.length - 1)) : null];
+      })()) : null);
     grid.append(cell);
   });
   grid.append(h('div', { class: 'ld-mid', style: { gridColumn: `2 / ${s + 1}`, gridRow: `2 / ${s + 1}` } }, center));
@@ -77,29 +80,24 @@ export function boardScreen(el) {
     ];
     const players = h('div', { class: 'ld-players' }, g.players.map(o => h('button', { class: 'ld-pl' + (o === p ? ' cur' : '') + (o.out ? ' out' : ''), 'aria-label': `Calles de ${o.name}`, onClick: () => mineSheet(g, o.id, draw, o !== p) },
       h('span', { class: 'tk' + (o === p ? ' cur' : '') }, lab[o.id]),
-      h('span', { class: 'nm' }, o.name),
-      h('span', { class: 'tnum cash' }, o.out ? 'Fuera' : fmt(o.cash)))));
-    const jailBtns = g.phase === 'roll' && p.jail ? [
-      p.free ? h('button', { class: 'btn-c sm', onClick: () => act(() => leaveJail(g, true)) }, 'Usar la carta') : null,
-      h('button', { class: 'btn-c sm', disabled: p.cash < JAIL_FINE, onClick: () => act(() => leaveJail(g)) }, `Pagar ${JAIL_FINE} y salir`),
-    ] : [];
+      h('span', { class: 'txt' }, h('span', { class: 'nm' }, o.name), h('span', { class: 'tnum cash' }, o.out ? 'Fuera' : fmt(o.cash))))));
+    players.classList.toggle('three', g.players.length > 4);
     let fabLabel = 'Tirar los dados', fabAct = doRoll;
-    if (g.phase === 'buy') { fabLabel = 'Decidir la compra'; fabAct = () => openBuy(); }
+    if (g.phase === 'roll' && p.jail) { fabLabel = 'Salir de comisaría'; fabAct = jailMenu; }
+    else if (g.phase === 'buy') { fabLabel = 'Decidir la compra'; fabAct = () => openBuy(); }
     else if (g.phase === 'end') { fabLabel = g.again && !p.jail ? 'Tirar otra vez' : `Pasar a ${nextName()}`; fabAct = doEnd; }
     el.replaceChildren();
     put(el,
       h('div', { class: 'topbar' },
-        h('span', { class: 'screen-meta' }, `Vuelta ${lapNow(g)} de ${g.config.laps}` + (g.endAt !== null ? ' · última ronda' : '')),
+        h('span', { class: 'screen-meta' }, g.endAt !== null ? 'Última ronda' : `Vuelta ${lapNow(g)} de ${g.config.laps}`),
         h('div', { style: 'display:flex;gap:8px' },
+          h('button', { class: 'icon-btn', 'aria-label': 'Mis calles', onClick: () => openMine() }, icon('building')),
+          h('button', { class: 'icon-btn', 'aria-label': 'Hacer un trato', onClick: () => openTrade() }, icon('swap')),
           h('button', { class: 'icon-btn', 'aria-label': 'Historial', onClick: () => go(historyScreen, { back: () => go(boardScreen) }) }, icon('history')),
           h('button', { class: 'icon-btn', 'aria-label': 'Menú de la partida', onClick: () => gameMenu() }, icon('dots')))),
       boardGrid(g, { onTap: i => openSquare(i), tokenAt, center: mid }),
       h('div', { style: 'flex:1' }),
       players,
-      h('div', { class: 'ld-actions' },
-        jailBtns,
-        h('button', { class: 'btn-c sm', onClick: () => openMine() }, icon('building'), 'Mis calles'),
-        h('button', { class: 'btn-c sm', onClick: () => openTrade() }, icon('swap'), 'Trato')),
       h('div', { class: 'fab-wrap' }, h('button', { class: 'fab text', disabled: busy, onClick: () => { if (!busy) fabAct(); } }, fabLabel)),
     );
   }
@@ -108,6 +106,21 @@ export function boardScreen(el) {
     do { k = (k + 1) % n; } while (g.players[k].out && k !== g.turn);
     return g.players[k].name;
   };
+
+  async function jailMenu() {
+    const p = current(g);
+    const v = await openAlert({
+      title: `${p.name}, estás en comisaría`, body: p.jail > 1 ? `Te quedan ${p.jail} intentos para sacar dobles.` : 'Último intento: si no sacas dobles, pagas y sales.', menu: true,
+      buttons: [
+        { label: 'Tirar buscando dobles', value: 'roll' },
+        p.cash >= JAIL_FINE ? { label: `Pagar ${JAIL_FINE} y salir`, value: 'pay' } : null,
+        p.free ? { label: 'Usar la carta y salir', value: 'card' } : null,
+        { label: 'Cancelar', value: null, cancel: true },
+      ].filter(Boolean),
+    });
+    if (v === 'roll') doRoll();
+    else if (v === 'pay' || v === 'card') { act(() => leaveJail(g, v === 'card')); sfx.ok(); }
+  }
 
   function act(fn) { const r = fn(); note(r.events); saveGame(); draw(); return r; }
   function note(events) {
@@ -151,12 +164,19 @@ export function boardScreen(el) {
     const i = g.pending.sq, q = square(g, i), p = current(g);
     const ok = canBuy(g);
     openSheet({
-      title: 'Casilla libre', body: [squareCard(g, i), h('div', { class: 'data' },
-        h('div', { class: 'r' }, h('span', null, 'Tienes'), h('b', null, fmt(p.cash))),
-        h('div', { class: 'r' }, h('span', null, 'Te quedarías con'), h('b', { style: { color: ok ? '#111' : 'var(--danger-ink)' } }, ok ? fmt(p.cash - q.p) : 'No te llega')))],
+      title: 'Casilla libre', body: (() => {
+        // Lo que decide la compra va arriba, antes de la tabla de alquileres.
+        const card = squareCard(g, i);
+        card.insertBefore(h('div', { class: 'data' },
+          h('div', { class: 'r' }, h('span', null, 'Precio'), h('b', null, fmt(q.p))),
+          h('div', { class: 'r' }, h('span', null, 'Tienes'), h('b', null, fmt(p.cash))),
+          h('div', { class: 'r' }, h('span', null, 'Te quedarías con'), h('b', { style: { color: ok ? '#111' : 'var(--danger-ink)' } }, ok ? fmt(p.cash - q.p) : 'No te llega'))), card.children[1]);
+        card.querySelector('.r.sep')?.remove();
+        return card;
+      })(),
       primary: { label: ok ? `Comprar por ${fmt(q.p)}` : 'No te llega', onClick: a => { if (!canBuy(g)) return; a.close(); sfx.ok(); vibrate(20); act(() => buy(g)); } },
       secondary: { label: 'No comprar', onClick: a => { a.close(); act(() => decline(g)); } },
-    });
+    }).setPrimary(null, ok);
   }
 
   function gameMenu() {
@@ -168,7 +188,7 @@ export function boardScreen(el) {
         { label: 'Seguir jugando', value: null, cancel: true },
       ],
     }).then(async v => {
-      if (v === 'exit') { keepAwake(false); go(home); }
+      if (v === 'exit') { keepAwake(false); closeAllOverlays(); go(home); }
       if (v === 'end') {
         const ok = await openAlert({ title: '¿Terminar la partida ya?', body: 'Gana quien tenga más patrimonio ahora mismo.',
           buttons: [{ label: 'Terminar', value: true, kind: 'danger' }, { label: 'Cancelar', value: false, kind: 'ghost' }] });
@@ -177,7 +197,7 @@ export function boardScreen(el) {
     });
   }
 
-  function finishGame() { keepAwake(false); closeAllOverlays(); go(winnerScreen); }
+  function finishGame() { keepAwake(false); closeAllOverlays(); document.querySelector('.toast')?.remove(); go(winnerScreen); }
 
   function openSquare(start) { squareSheet(g, start, { onSell: i => { act(() => sellStreet(g, current(g).id, i)); } }); }
   function openMine() { mineSheet(g, current(g).id, draw); }
@@ -191,17 +211,17 @@ export function boardScreen(el) {
 /** Una línea con lo esencial de una acción, para el centro del tablero. */
 function summary(g, events, bare = false) {
   const parts = [];
-  let who = null;
+  let who = null, card = null;
   for (const e of events) {
     const sq = () => square(g, e.sq).n;
     if (!who && e.pid) who = nameOf(g, e.pid);
-    if (e.k === 'land') parts.push(`cae en ${sq()}`);
-    else if (e.k === 'salary') parts.push(`cobra ${fmt(e.amount)} de la Salida`);
+    if (e.k === 'land') { const t = square(g, e.sq).t; if (t !== 'carta' && t !== 'acomisaria') parts.push(`cae en ${sq()}`); }
+    else if (e.k === 'salary') { if (card?.fx.to !== 0) parts.push(`cobra ${fmt(e.amount)} de la Salida`); }
     else if (e.k === 'rent') parts.push(`${e.unpaid ? 'debe' : 'paga'} ${fmt(e.amount)} a ${nameOf(g, e.to)}`);
     else if (e.k === 'tax') parts.push(`${e.unpaid ? 'debe' : 'paga'} ${fmt(e.amount)}`);
-    else if (e.k === 'card') parts.push(`carta de ${DECK_NAME[e.deck]}`);
-    else if (e.k === 'buy') parts.push(`compra ${sq()}`);
-    else if (e.k === 'pass') parts.push(`no compra ${sq()}`);
+    else if (e.k === 'card') { card = DECKS[e.deck][e.idx]; const t = card.text.replace(/\.$/, ''); parts.push(`saca carta: ${t[0].toLowerCase()}${t.slice(1)}`); }
+    else if (e.k === 'buy') parts.push(bare ? 'la compra' : `compra ${sq()}`);
+    else if (e.k === 'pass') parts.push(bare ? 'no la compra' : `no compra ${sq()}`);
     else if (e.k === 'jail') parts.push('va a comisaría');
     else if (e.k === 'jailStay') parts.push('sigue en comisaría');
     else if (e.k === 'jailOut') parts.push('sale de comisaría');
@@ -214,7 +234,12 @@ function summary(g, events, bare = false) {
 const nameOf = (g, id) => getPlayer(g, id)?.name || 'Jugador';
 async function narrate(events) {
   const g = state.game;
-  for (const e of events) {
+  // Un aviso pequeño no debe tapar una alerta: si viene alguna, se quita antes.
+  const big = new Set(['card', 'jail', 'liquidate', 'bankrupt', 'lastRound']);
+  const alertAhead = i => events.slice(i).some(e => big.has(e.k));
+  for (const [i, e] of events.entries()) {
+    if (big.has(e.k)) document.querySelector('.toast')?.remove();
+    if (alertAhead(i + 1) && (e.k === 'salary' || e.k === 'rent' || e.k === 'tax' || e.k === 'jailOut' || e.k === 'jailStay')) continue;
     const who = nameOf(g, e.pid);
     if (e.k === 'salary') { toast(`${who} pasa por la Salida: +${fmt(e.amount)}`); sfx.ok(); }
     else if ((e.k === 'rent' || e.k === 'tax') && e.unpaid) { /* lo cuenta la alerta de bancarrota */ }
@@ -222,7 +247,7 @@ async function narrate(events) {
     else if (e.k === 'tax') { toast(`${who} paga ${fmt(e.amount)} de ${square(g, e.sq).n}`); sfx.nope(); }
     else if (e.k === 'card') {
       sfx.pop();
-      await openAlert({ title: DECK_NAME[e.deck], body: DECKS[e.deck][e.idx].text, buttons: [{ label: 'Vale', value: true, kind: 'primary' }] });
+      await openAlert({ title: `Carta de ${DECK_NAME[e.deck]}`, body: DECKS[e.deck][e.idx].text, buttons: [{ label: 'Vale', value: true, kind: 'primary' }] });
     } else if (e.k === 'jail') {
       sfx.buzz(); vibrate([60, 40, 60]);
       const why = e.why === 'dobles' ? 'Tres dobles seguidos.' : e.why === 'carta' ? 'Lo dice la carta.' : 'Has caído en «¡A comisaría!».';
@@ -303,7 +328,7 @@ function mineSheet(g, pid, redraw, readOnly = false) {
   function refresh() {
     const mine = ownedBy(g, pid);
     const groups = Object.keys(BARRIOS).filter(gid => streetsOf(g, gid).some(i => mine.includes(i)));
-    const others = mine.filter(i => square(g, i).t !== 'calle');
+    const others = mine.filter(i => square(g, i).t !== 'calle').sort((a, b) => square(g, a).t.localeCompare(square(g, b).t) || a - b);
     const blocks = groups.map(gid => {
       const ids = streetsOf(g, gid), full = ownsBarrio(g, pid, gid), b = BARRIOS[gid];
       const cost = houseCost(square(g, ids[0]));
@@ -311,10 +336,12 @@ function mineSheet(g, pid, redraw, readOnly = false) {
         h('div', { class: 'rw', style: 'border:0;min-height:44px' }, h('span', { class: 'dot', style: { background: b.color, width: '12px', height: '12px' } }),
           h('b', null, b.name), h('span', { style: 'margin-left:auto;color:var(--sheet-muted);font-size:15px' }, `${ids.filter(i => mine.includes(i)).length} de ${ids.length}`)),
         ids.filter(i => mine.includes(i)).map(i => h('div', { class: 'rw', style: 'min-height:48px;font-size:16px' }, h('span', null, square(g, i).n),
-          h('span', { class: 'ld-hs', style: 'margin-left:auto' }, housesOf(g, i) === HOTEL ? h('i', { class: 'hotel' }) : Array.from({ length: 4 }, (_, k) => h('i', { class: k < housesOf(g, i) ? 'on' : '' }))))),
+          housesOf(g, i) === HOTEL ? h('span', { class: 'ld-hotel', style: 'margin-left:auto' }, 'Hotel')
+            : h('span', { class: 'ld-hs', style: 'margin-left:auto' }, Array.from({ length: 4 }, (_, k) => h('i', { class: k < housesOf(g, i) ? 'on' : '' }))))),
         readOnly ? null : full ? h('div', { style: 'display:flex;gap:8px;padding-top:10px' },
           h('button', { class: 'btn ghost', style: 'flex:1', disabled: !canSellHouse(g, pid, gid), onClick: () => { sellHouse(g, pid, gid); saveGame(); sfx.tap(); refresh(); redraw(); } }, 'Vender casa'),
-          h('button', { class: 'btn', style: 'flex:1', disabled: !canBuild(g, pid, gid), onClick: () => { build(g, pid, gid); saveGame(); sfx.ok(); refresh(); redraw(); } }, `Construir · ${fmt(cost)}`))
+          h('button', { class: 'btn', style: 'flex:1', disabled: !canBuild(g, pid, gid), onClick: () => { build(g, pid, gid); saveGame(); sfx.ok(); refresh(); redraw(); } },
+            ids.every(i => housesOf(g, i) === HOTEL) ? 'Todo con hotel' : `Construir · ${fmt(cost)}`))
           : h('div', { style: 'font-size:14px;color:var(--sheet-muted);padding-top:8px' }, 'Consigue el barrio entero para construir.'));
     });
     const rest = others.length ? h('div', { class: 'grp' }, others.map(i => h('div', { class: 'rw' }, icon(sqIcon(square(g, i))), h('span', null, square(g, i).n),
@@ -336,9 +363,11 @@ function tradeSheet(g, pid, redraw) {
   const api = openSheet({ title: 'Trato', body: [], primary: { label: 'Proponer trato', onClick: () => propose() } });
   const pickRow = (i, list) => {
     const on = list.includes(i), q = square(g, i);
+    const busy = q.t === 'calle' && streetsOf(g, q.g).some(k => housesOf(g, k));
+    const mark = q.t === 'calle' ? h('span', { class: 'dot', style: { background: BARRIOS[q.g].color, width: '12px', height: '12px' } }) : icon(sqIcon(q));
+    if (busy) return h('div', { class: 'rw', style: 'color:var(--sheet-muted)' }, mark, h('span', null, q.n), h('span', { style: 'margin-left:auto;font-size:14px' }, 'con casas'));
     return h('div', { class: 'rw tap', role: 'button', tabindex: '0', 'aria-pressed': String(on), onClick: () => { on ? list.splice(list.indexOf(i), 1) : list.push(i); sfx.tap(); refresh(); } },
-      q.t === 'calle' ? h('span', { class: 'dot', style: { background: BARRIOS[q.g].color, width: '12px', height: '12px' } }) : icon(sqIcon(q)),
-      h('span', null, q.n), h('span', { class: 'ld-check' + (on ? ' on' : ''), style: 'margin-left:auto' }, on ? icon('check') : null));
+      mark, h('span', null, q.n), h('span', { class: 'ld-check' + (on ? ' on' : ''), style: 'margin-left:auto' }, on ? icon('check') : null));
   };
   const moneyRow = () => {
     const B = getPlayer(g, t.to);
@@ -347,8 +376,8 @@ function tradeSheet(g, pid, redraw) {
     return h('div', { class: 'grp' }, h('div', { class: 'rw', style: 'border:0' }, h('b', null, lbl),
       t.money ? h('button', { class: 'link', style: 'margin-left:auto;min-height:44px', onClick: () => { t.money = 0; sfx.tap(); refresh(); } }, 'Quitar') : null),
       h('div', { class: 'ld-money' },
-        h('button', { class: 'btn', disabled: t.money >= A.cash, onClick: () => step(50) }, `${A.name} pone 50`),
-        h('button', { class: 'btn', disabled: -t.money >= B.cash, onClick: () => step(-50) }, `${B.name} pone 50`)));
+        h('button', { class: 'btn', disabled: t.money >= A.cash, onClick: () => step(50) }, h('span', { class: 'who' }, A.name), h('span', { class: 'sub' }, 'pone 50')),
+        h('button', { class: 'btn', disabled: -t.money >= B.cash, onClick: () => step(-50) }, h('span', { class: 'who' }, B.name), h('span', { class: 'sub' }, 'pone 50'))));
   };
   function refresh() {
     const B = getPlayer(g, t.to);
@@ -396,7 +425,7 @@ const describe = (g, e) => {
     case 'rent': return e.unpaid ? [who, `no puede pagar ${fmt(e.amount)} de alquiler a ${nameOf(g, e.to)} · ${sq(e.sq)}`, null] : [who, `paga alquiler a ${nameOf(g, e.to)} · ${sq(e.sq)}`, -e.amount];
     case 'tax': return e.unpaid ? [who, `no puede pagar ${fmt(e.amount)} de ${sq(e.sq)}`, null] : [who, sq(e.sq), -e.amount];
     case 'salary': return [who, 'pasa por la Salida', e.amount];
-    case 'card': return [who, `${DECK_NAME[e.deck]}: ${DECKS[e.deck][e.idx].text}`, null];
+    case 'card': { const fx = DECKS[e.deck][e.idx].fx; return [who, `${DECK_NAME[e.deck]}: ${DECKS[e.deck][e.idx].text}`, fx.money || null]; }
     case 'build': return [who, `construye en ${sq(e.sq)} (${e.houses === HOTEL ? 'hotel' : e.houses + (e.houses > 1 ? ' casas' : ' casa')})`, -e.amount];
     case 'sellHouse': return [who, `vende una casa de ${sq(e.sq)}`, e.amount];
     case 'sellStreet': return [who, `vende ${sq(e.sq)} al banco`, e.amount];

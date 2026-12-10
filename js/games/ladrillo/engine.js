@@ -82,15 +82,15 @@ export const lapNow = g => Math.min(g.config.laps, Math.max(...alive(g).map(p =>
 
 /** Etiqueta corta y única de cada jugador para las fichas: «M», o «Ma» / «Mr» si dos empiezan igual. */
 export function labels(g) {
-  const out = {};
-  const first = p => p.name.trim()[0]?.toUpperCase() || '?';
+  const out = {}, used = new Set();
+  const clean = p => p.name.trim().replace(/[^a-záéíóúñü]/gi, '');
+  const first = p => clean(p)[0]?.toUpperCase() || '?';
   for (const p of g.players) {
-    const clash = g.players.filter(o => first(o) === first(p)).length > 1;
-    if (!clash) { out[p.id] = first(p); continue; }
-    const rest = p.name.trim().slice(1).replace(/[^a-záéíóúñü]/gi, '');
-    let lab = first(p) + (rest[0] || String(g.players.indexOf(p) + 1)).toLowerCase();
-    if (Object.values(out).includes(lab)) lab = first(p) + (g.players.indexOf(p) + 1);
-    out[p.id] = lab;
+    const f = first(p);
+    if (g.players.filter(o => first(o) === f).length === 1) { out[p.id] = f; used.add(f); continue; }
+    // Inicial + la primera letra del nombre que no esté ya cogida: «Ma», «Mi», «Mr»…
+    const lab = [...clean(p).slice(1).toLowerCase()].map(c => f + c).find(l => !used.has(l)) || f + (g.players.indexOf(p) + 1);
+    out[p.id] = lab; used.add(lab);
   }
   return out;
 }

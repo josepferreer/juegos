@@ -25,7 +25,7 @@ function gameCard({ id, name, bg, ink, size, onClick, cls = '' }) {
   });
   const art = h('div', { class: `art art-${id}` });
   art.innerHTML = ART[id];
-  card.append(art, h('span', { class: 'd name', style: { fontSize: size } }, name));
+  card.append(art, h('span', { class: 'd name fit', style: { fontSize: size } }, name));
   return card;
 }
 
